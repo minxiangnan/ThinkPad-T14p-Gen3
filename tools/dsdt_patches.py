@@ -71,6 +71,10 @@ SLEEP_PATCH = ('GPRW -> T4RW (sleep)', b'GPRW\x02', b'T4RW\x02', 1)
 
 def apply(dsdt, sleep=False):
     """在内存中应用全部补丁并修正校验和，用于检查；实际启动时由 OpenCore 完成。"""
+    # 先检查原始采集数据。直接重算校验和会掩盖补丁范围之外的损坏或文件截断。
+    if (len(dsdt) < 36 or dsdt[:4] != b'DSDT' or
+            int.from_bytes(dsdt[4:8], 'little') != len(dsdt) or sum(dsdt) % 256):
+        raise ValueError('DSDT 签名、长度或校验和错误，请核对固件采集文件')
     for note, find, replace, count in PATCHES + ([SLEEP_PATCH] if sleep else []):
         if len(find) != len(replace):
             raise ValueError('%s: 替换前后长度不同' % note)

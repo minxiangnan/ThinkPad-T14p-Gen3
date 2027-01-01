@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the ThinkPad T14p Gen 3 (21RU) OpenCore EFI for macOS Tahoe from pinned upstream releases.
 
-    python3 tools/build_efi.py                         # generic 225H MADT, no serials
+    python3 tools/build_efi.py                         # 优先读取仓库的实机固件，不生成序列号
     python3 tools/build_efi.py --acpi t14p-dump/acpi   # T14p 实测固件：转换 MADT，并核对 DSDT 补丁能否命中
     python3 tools/build_efi.py --smbios                # also generate a private SMBIOS identity
 
@@ -10,6 +10,8 @@
 Output: dist/EFI. dist/ and .cache/ are git-ignored; an EFI built with --smbios must never be published.
 """
 import argparse, concurrent.futures, copy, hashlib, io, json, os, platform, plistlib, secrets, shutil, subprocess, sys, urllib.request, uuid, zipfile
+import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 import dsdt_patches
@@ -58,7 +60,7 @@ KEXTS = [
     # 上游源码 3.1.0 自行编译：发行版 3.0.1 不认识本机的 8086:57A1，见 tools/build_mausi.sh。
     ('IntelMausiEthernet', 'IntelMausiEthernet.kext', None, True, '', ''),
     # Tahoe 移除了 AppleHDA，由 SimpleHDA 恢复；它的控制器表已包含本机的 8086:7728。
-    ('SimpleHDA', 'SimpleHDA-Tahoe-v1.0.3-RELEASE/SimpleHDA.kext', None, True, '25.0.0', ''),
+    ('SimpleHDA', 'SimpleHDA-Tahoe-v1.0.3-RELEASE/SimpleHDA.kext', None, True, *TAHOE),
     # BE201 专用驱动组（Wi-Fi 8086:7740 + 蓝牙 8087:0037）。四个必须成套使用，顺序按作者说明，
     # 且不能再加载通用的 IntelBluetoothFirmware / BlueToolFixup，否则会重名或抢同一个设备。
     ('BE201-Tahoe', BE201 + 'IntelBTPatcher-Tahoe.kext', 'IntelBTPatcher.kext', True, *TAHOE),
@@ -332,6 +334,47 @@ def configure(sample, kext_add, madt_table, identity, mode='safe', features=()):
     return c
 
 
+def verify_files(efi):
+    """补充 ocvalidate 的配置检查。也可用于核对复制到 FAT32 后的实际文件。"""
+    oc = efi / 'OC'
+    config = plistlib.loads((oc / 'config.plist').read_bytes())
+    # UEFI 从可移动介质的缺省入口加载，再由 OpenCore 按配置寻找驱动与工具。
+    paths = [efi / 'BOOT/BOOTx64.efi', oc / 'OpenCore.efi']
+    for group, section in [('UEFI', 'Drivers'), ('Misc', 'Tools')]:
+        paths.extend(oc / section / e['Path'] for e in config[group][section] if e['Enabled'])
+    for path in paths:
+        if not path.is_file() or path.read_bytes()[:2] != b'MZ':
+            raise ValueError('缺少或损坏的 EFI 文件：%s' % path)
+
+    for item in config['ACPI']['Add']:
+        path = oc / 'ACPI' / item['Path']
+        data = path.read_bytes()
+        signature = b'APIC' if path.name == 'APIC-T14P.aml' else b'SSDT'
+        if (len(data) < 36 or data[:4] != signature or
+                int.from_bytes(data[4:8], 'little') != len(data) or sum(data) % 256):
+            raise ValueError('ACPI 表签名、长度或校验和错误：%s' % path)
+
+    # 同名插件（如两套输入驱动自带的 VoodooInput）只能注入一次。
+    # 系统依赖由 Tahoe 提供，第三方依赖则应在本驱动之前出现。
+    loaded = set()
+    for item in config['Kernel']['Add']:
+        if not item['Enabled']:
+            continue
+        bundle = oc / 'Kexts' / item['BundlePath']
+        info = plistlib.loads((bundle / item['PlistPath']).read_bytes())
+        name = info['CFBundleIdentifier']
+        if name in loaded:
+            raise ValueError('重复启用驱动：' + name)
+        for dep in info.get('OSBundleLibraries', {}):
+            if not dep.startswith('com.apple.') and dep not in loaded:
+                raise ValueError('%s 需要先加载 %s' % (name, dep))
+        if 'CFBundleExecutable' in info:
+            exe = 'Contents/MacOS/' + info['CFBundleExecutable']
+            if item['ExecutablePath'] != exe or not (bundle / exe).stat().st_size:
+                raise ValueError('驱动可执行文件异常：' + name)
+        loaded.add(name)
+
+
 def run_tool(oc, tool, *args):
     suffix = {'Linux': '.linux', 'Windows': '.exe'}.get(platform.system(), '')
     path = CACHE / (tool + suffix)
@@ -341,26 +384,85 @@ def run_tool(oc, tool, *args):
 
 
 def make_identity(oc):
-    out = run_tool(oc, 'macserial', '-m', MODEL, '-n', '1').stdout.strip().splitlines()
-    serial, mlb = (x.strip() for x in out[-1].split('|'))
+    result = run_tool(oc, 'macserial', '-m', MODEL, '-n', '1')
+    serial, _, mlb = result.stdout.strip().rpartition('|')
+    serial, mlb = serial.strip(), mlb.strip()
+    if result.returncode or len(serial) != 12 or len(mlb) != 17 or not (serial + mlb).isalnum():
+        sys.exit('macserial 未生成完整的 MacBookPro16,2 身份，停止构建')
     return {'SystemSerialNumber': serial, 'MLB': mlb, 'SystemUUID': str(uuid.uuid4()).upper(), 'ROM': secrets.token_bytes(6)}
 
 
 def saved_identity(config):
-    # 读取旧配置中的身份；文件不存在、损坏、机型不同或字段不全时返回 None，改为生成新的。
+    # 只允许新目录或本工具生成的空白预览创建身份。其他旧配置损坏时停止，避免静默换号。
+    if not config.parent.parent.exists():
+        return None
     keys = ('SystemSerialNumber', 'MLB', 'SystemUUID', 'ROM')
     try:
         generic = plistlib.loads(config.read_bytes())['PlatformInfo']['Generic']
-    except (OSError, KeyError, ValueError, plistlib.InvalidFileException):
-        return None
-    if generic.get('SystemProductName') != MODEL or not all(generic.get(k) for k in keys):
-        return None
+        serial, mlb, uid, rom = (generic[k] for k in keys)
+        if generic['SystemProductName'] != MODEL:
+            raise ValueError
+        if (serial, mlb, uid, rom) == ('', '', '', bytes(6)):
+            return None
+        if not (isinstance(serial, str) and isinstance(mlb, str) and isinstance(uid, str)
+                and len(serial) == 12 and len(mlb) == 17 and (serial + mlb).isalnum()
+                and isinstance(rom, bytes) and len(rom) == 6 and uuid.UUID(uid).int):
+            raise ValueError
+    except (OSError, KeyError, TypeError, ValueError, AttributeError, plistlib.InvalidFileException):
+        sys.exit('旧 EFI 的身份损坏或机型不符，请先从备份恢复 %s' % config)
     return {k: generic[k] for k in keys}
+
+
+@contextmanager
+def build_lock():
+    # 两次构建共用缓存里的可执行文件和 SMBIOS。用系统文件锁串行化，进程退出自动解锁。
+    DIST.mkdir(parents=True, exist_ok=True)
+    with (DIST / '.build.lock').open('a+b') as lock:
+        if os.name == 'nt':
+            import msvcrt
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def publish(stage, output):
+    """同卷移动整份 EFI。所有版本校验完再发布，安全版放在最后，未请求的版本保留。"""
+    output.mkdir(parents=True, exist_ok=True)
+    folders = sorted(stage.glob('EFI*'), key=lambda p: p.name == 'EFI')
+    # 旧版本放在临时目录之外。即使中途断电或恢复时磁盘报错，也能直接取出之前的 EFI。
+    backup = None
+    moved = []
+    try:
+        for folder in folders:
+            dest = output / folder.name
+            old = None
+            if dest.exists():
+                if backup is None:
+                    backup = Path(tempfile.mkdtemp(prefix='previous-', dir=output))
+                    print('上一版保留在', backup)
+                old = backup / folder.name
+                dest.rename(old)
+            moved.append((dest, old))
+            folder.rename(dest)
+    except BaseException:
+        # 例如第二个目录移动失败：逐个收回已发布的新目录，再还原各自的旧目录。
+        for dest, old in reversed(moved):
+            if dest.exists():
+                dest.rename(stage / dest.name)
+            if old:
+                old.rename(dest)
+        raise
+    for dest, _ in moved:
+        print('built', dest)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--acpi', type=Path, help='folder with the T14p ACPI dump (apic.dat)')
+    dump = ROOT / 't14p-dump/acpi'
+    ap.add_argument('--acpi', type=Path, default=dump if dump.is_dir() else None,
+                    help='实机固件目录，默认使用仓库中的 t14p-dump/acpi')
     ap.add_argument('--smbios', action='store_true', help='generate a private serial/MLB/UUID/ROM')
     ap.add_argument('--graphics', action='store_true',
                     help='另外生成 dist/EFI-setup（安装加速组件用）和 dist/EFI-graphics（加速版）；两者都会放宽 SIP 和 AMFI')
@@ -389,13 +491,22 @@ def main():
             sys.exit('DSDT patches: %s' % e)
         print('DSDT: all %d patches match' % len(dsdt_patches.PATCHES))
 
+    with build_lock(), tempfile.TemporaryDirectory(dir=DIST, prefix='.build-') as tmp:
+        stage = Path(tmp)
+        # 仅预览时避免拿空身份覆盖已生成的私人启动盘。首次在空目录构建仍沿用 dist/EFI。
+        config = DIST / 'EFI/OC/config.plist'
+        previous = saved_identity(config)
+        output = DIST
+        if not a.smbios and (previous or (DIST / 'EFI-graphics').exists()):
+            output = DIST / 'preview'
+        build(stage, a, table, previous, features)
+        publish(stage, output)
+
+
+def build(stage, a, table, previous, features):
+    # 解压、复制和校验过程中只写 staging 目录，任何校验失败都会由 TemporaryDirectory 清理。
     oc = fetch('OpenCore')
-    efi = DIST / 'EFI'
-    # 重新构建时沿用上一次生成的序列号等身份，避免同一台电脑每次换 EFI 都变成“另一台 Mac”。
-    # 想换新身份时，先删除 dist/EFI 再构建。
-    previous = saved_identity(efi / 'OC/config.plist') if a.smbios else None
-    if efi.exists():
-        shutil.rmtree(efi)
+    efi = stage / 'EFI'
     acpi, kexts = efi / 'OC/ACPI', efi / 'OC/Kexts'
     acpi.mkdir(parents=True)
     extract(oc, 'X64/EFI/BOOT/BOOTx64.efi', efi / 'BOOT/BOOTx64.efi')
@@ -428,25 +539,21 @@ def main():
     def finish(folder, mode, features=()):
         config = folder / 'OC/config.plist'
         config.write_bytes(plistlib.dumps(configure(sample, kext_add, table, identity, mode, features), sort_keys=False))
+        verify_files(folder)
         check = run_tool(oc, 'ocvalidate', str(config))
         print((check.stdout + check.stderr).strip())
         if check.returncode:
             sys.exit('ocvalidate reported problems')
-        print('built', folder)
 
     finish(efi, 'safe')
     # 三个版本共用同一组身份和驱动，只有 config.plist 不同；安全版始终保留作退路。
-    for name, mode in (('EFI-setup', 'setup'), ('EFI-graphics', 'graphics')):
-        folder = DIST / name
-        if folder.exists():
-            shutil.rmtree(folder)
-        if a.graphics:
+    if a.graphics:
+        for name, mode in (('EFI-setup', 'setup'), ('EFI-graphics', 'graphics')):
+            folder = stage / name
             shutil.copytree(efi, folder)
             finish(folder, mode)
-    test = DIST / 'EFI-test'
-    if test.exists():
-        shutil.rmtree(test)
     if features:
+        test = stage / 'EFI-test'
         shutil.copytree(efi, test)
         finish(test, 'graphics' if a.graphics else 'safe', features)
         print('EFI-test 启用的功能：' + '、'.join(features))

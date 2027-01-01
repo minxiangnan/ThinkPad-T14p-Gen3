@@ -26,8 +26,16 @@ class DsdtPatches(unittest.TestCase):
 
     def test_changed_firmware_is_rejected(self):
         # 模拟 BIOS 升级后条件块长度变化：必须报错，不能静默跳过。
-        with self.assertRaises(ValueError):
-            dsdt_patches.apply(DSDT.replace(bytes.fromhex('a086e601'), bytes.fromhex('a086e701')))
+        changed = bytearray(DSDT.replace(bytes.fromhex('a086e601'), bytes.fromhex('a086e701')))
+        changed[9] = (changed[9] - sum(changed)) & 0xFF
+        with self.assertRaisesRegex(ValueError, '应命中'):
+            dsdt_patches.apply(changed)
+
+    def test_damaged_dump_is_rejected(self):
+        # 即使全部补丁特征还在，也不能接收损坏的原表。
+        for data in (DSDT[:-1], DSDT[:10] + bytes([DSDT[10] ^ 1]) + DSDT[11:]):
+            with self.assertRaisesRegex(ValueError, '校验和'):
+                dsdt_patches.apply(data)
 
 
 if __name__ == '__main__':
