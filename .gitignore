@@ -1,0 +1,11 @@
+.cache/
+dist/
+t14p-dump/
+acpi-dump/
+*.dat
+*.aml
+opencore-*.txt
+*.panic
+__pycache__/
+.DS_Store
+.claude/

@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""Build the ThinkPad T14p Gen 3 (21RU) OpenCore EFI from pinned upstream releases.
+
+    python3 tools/build_efi.py                         # generic 225H MADT, no serials
+    python3 tools/build_efi.py --acpi path/to/acpi     # MADT from the T14p's own firmware dump
+    python3 tools/build_efi.py --smbios                # also generate a private SMBIOS identity
+
+Output: dist/EFI. dist/ and .cache/ are git-ignored; an EFI built with --smbios must never be published.
+"""
+import argparse, hashlib, io, json, os, platform, plistlib, secrets, shutil, subprocess, sys, urllib.request, uuid, zipfile
+from pathlib import Path
+
+import madt
+
+ROOT = Path(__file__).resolve().parent.parent
+CACHE, DIST = ROOT / '.cache', ROOT / 'dist'
+SOURCES = json.loads((ROOT / 'tools/sources.json').read_text())
+MODEL = 'MacBookPro16,2'
+APPLE = '7C436110-AB2A-4BBB-A880-FE41995C9F82'
+BOOT_ARGS = '-v keepsyms=1 debug=0x100 revpatch=sbvmm,cpuname revcpu=1 -vi2c-force-polling -ibtcompatbeta'
+
+# source, path inside the archive, name in EFI/OC/Kexts, enabled, MinKernel, MaxKernel
+KEXTS = [
+    ('Lilu', 'Lilu.kext', None, True, '', ''),
+    ('VirtualSMC', 'Kexts/VirtualSMC.kext', None, True, '', ''),
+    ('VirtualSMC', 'Kexts/SMCProcessor.kext', None, True, '', ''),
+    ('VirtualSMC', 'Kexts/SMCBatteryManager.kext', None, True, '', ''),
+    ('ECEnabler', 'ECEnabler.kext', None, True, '', ''),
+    ('RestrictEvents', 'RestrictEvents.kext', None, True, '', ''),
+    ('CpuTscSync', 'CpuTscSync.kext', None, True, '', ''),
+    ('UEFIGraphicsFB', 'UEFIGraphicsFB.kext', None, True, '', ''),
+    ('BrightnessKeys', 'BrightnessKeys.kext', None, True, '', ''),
+    ('YogaSMC', 'YogaSMC.kext', None, False, '', ''),
+    ('VoodooPS2', 'VoodooPS2Controller.kext', None, True, '', ''),
+    ('VoodooI2C', 'VoodooI2C.kext', None, True, '', ''),
+    ('VoodooI2C', 'VoodooI2CHID.kext', None, True, '', ''),
+    ('USBToolBox', 'USBToolBox.kext', None, True, '', ''),
+    ('USBToolBox', 'UTBDefault.kext', None, True, '', ''),
+    ('IntelMausiEthernet', 'IntelMausiEthernet-V3.0.1/Release/IntelMausiEthernet.kext', None, True, '', ''),
+    ('AirportBZ-Sequoia', 'AirportItlwm.kext', 'AirportItlwm-Sequoia.kext', True, '24.2.0', '24.99.99'),
+    ('AirportBZ-Tahoe', 'AirportItlwm.kext', 'AirportItlwm-Tahoe.kext', True, '25.0.0', '25.99.99'),
+    ('IntelBluetooth', 'IntelBluetoothFirmware.kext', None, True, '', ''),
+    ('IntelBluetooth', 'IntelBTPatcher.kext', None, True, '', ''),
+    ('BrcmPatchRAM', 'BlueToolFixup.kext', None, True, '', ''),
+]
+# Nested bundles to load, in order, before (-) or after (+) their parent.
+PLUGINS = {
+    'VoodooPS2Controller.kext': ('+', ['VoodooInput', 'VoodooPS2Keyboard', 'VoodooPS2Mouse']),
+    'VoodooI2C.kext': ('-', ['VoodooGPIO', 'VoodooI2CServices']),
+}
+DRIVERS = ['OpenRuntime.efi', 'OpenHfsPlus.efi', 'ResetNvramEntry.efi', 'ToggleSipEntry.efi', 'LegionCbmrFix.efi']
+ACPI = ['SSDT-PLUG-ALT.aml', 'SSDT-EC-USBX-LAPTOP.aml', 'SSDT-RTCAWAC.aml', 'SSDT-PNLF.aml']
+
+
+def fetch(name):
+    src = SOURCES[name]
+    path = CACHE / (name + ('' if name.endswith('.aml') else '.zip'))
+    if not path.exists():
+        print('download', name)
+        CACHE.mkdir(exist_ok=True)
+        with urllib.request.urlopen(src['url'], timeout=90) as r:
+            data = r.read()
+        if hashlib.sha256(data).hexdigest() != src['sha256']:
+            sys.exit('%s: SHA-256 mismatch, refusing to use it' % name)
+        path.write_bytes(data)
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != src['sha256']:
+        sys.exit('%s: cached file does not match its pinned SHA-256; delete %s' % (name, path))
+    return data
+
+
+def extract(data, prefix, dest):
+    """Copy one file or directory out of a zip."""
+    found = False
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for info in z.infolist():
+            if info.is_dir() or not (info.filename == prefix or info.filename.startswith(prefix + '/')):
+                continue
+            rel = info.filename[len(prefix):].lstrip('/')
+            target = dest / rel if rel else dest
+            if dest.resolve() not in (target.resolve(), *target.resolve().parents):
+                sys.exit('unsafe path in archive: ' + info.filename)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(z.read(info))
+            found = True
+    if not found:
+        sys.exit('%s not found in archive' % prefix)
+
+
+def i2c_matcher(dest):
+    """Codeless kext: VoodooI2C 2.9.1 does not list the Arrow Lake-H I2C controllers (8086:7778-777B)."""
+    (dest / 'Contents').mkdir(parents=True)
+    plist = {
+        'CFBundleIdentifier': 'io.github.t14p.I2CArrowLakeH', 'CFBundleName': 'T14pI2CArrowLakeH',
+        'CFBundleInfoDictionaryVersion': '6.0', 'CFBundlePackageType': 'KEXT', 'CFBundleSignature': '????',
+        'CFBundleShortVersionString': '1.0.0', 'CFBundleVersion': '1.0.0', 'OSBundleRequired': 'Root',
+        'OSBundleLibraries': {'com.alexandred.VoodooI2C': '2.0', 'com.apple.kpi.iokit': '14'},
+        'IOKitPersonalities': {'ArrowLakeH': {
+            'CFBundleIdentifier': 'com.alexandred.VoodooI2C', 'IOClass': 'VoodooI2CPCILakeController',
+            'IOPCIMatch': '0x77788086&0xFFFCFFFF', 'IOProviderClass': 'IOPCIDevice', 'IOProbeScore': 9999,
+            'I2CClkRate': 133000000, 'I2CSclFallingTimeNs': 208, 'I2CSdaFallingTimeNs': 171, 'I2CSdaHoldTimeNs': 42}}}
+    (dest / 'Contents/Info.plist').write_bytes(plistlib.dumps(plist))
+
+
+def kext_entry(kexts, rel, enabled, lo, hi):
+    info = plistlib.loads((kexts / rel / 'Contents/Info.plist').read_bytes())
+    exe = info.get('CFBundleExecutable')
+    exe_path = 'Contents/MacOS/' + exe if exe else ''
+    if exe and not (kexts / rel / exe_path).is_file():
+        sys.exit('%s: executable is missing' % rel)
+    return {'Arch': 'x86_64', 'BundlePath': rel, 'Comment': '', 'Enabled': enabled, 'ExecutablePath': exe_path,
+            'MaxKernel': hi, 'MinKernel': lo, 'PlistPath': 'Contents/Info.plist'}
+
+
+def install_kexts(kexts):
+    add = []
+    for source, inner, name, enabled, lo, hi in KEXTS:
+        name = name or Path(inner).name
+        extract(fetch(source), inner, kexts / name)
+        where, plugins = PLUGINS.get(name, ('+', []))
+        nested = [kext_entry(kexts, '%s/Contents/PlugIns/%s.kext' % (name, p), enabled, lo, hi) for p in plugins]
+        main = [kext_entry(kexts, name, enabled, lo, hi)]
+        add += nested + main if where == '-' else main + nested
+        if name == 'VoodooI2C.kext':
+            i2c_matcher(kexts / 'T14pI2CArrowLakeH.kext')
+            add.append(kext_entry(kexts, 'T14pI2CArrowLakeH.kext', enabled, lo, hi))
+    return add
+
+
+def find_madt(folder):
+    for name in ('apic.dat', 'APIC.dat', 'apic.bin', 'APIC.aml'):
+        if (folder / name).is_file():
+            return (folder / name).read_bytes()
+    sys.exit('no apic.dat in %s' % folder)
+
+
+def configure(sample, kext_add, madt_table, identity):
+    c = plistlib.loads(sample)
+    for key in [k for k in c if k.startswith('#')]:
+        del c[key]
+    names = (['APIC-T14P.aml'] if madt_table else []) + ACPI
+    c['ACPI']['Add'] = [{'Comment': '', 'Enabled': True, 'Path': n} for n in names]
+    drop = {'All': True, 'Enabled': True, 'OemTableId': b'\0' * 8, 'TableLength': 0}
+    c['ACPI']['Delete'] = [dict(drop, Comment='Drop VT-d DMAR', TableSignature=b'DMAR')]
+    if madt_table:
+        c['ACPI']['Delete'].append(dict(drop, Comment='Drop x2APIC-only MADT, replaced by APIC-T14P', TableSignature=b'APIC'))
+    c['ACPI']['Patch'] = []
+    c['ACPI']['Quirks']['ResetLogoStatus'] = True
+
+    c['Booter']['MmioWhitelist'] = []
+    c['Booter']['Patch'] = []
+    c['Booter']['Quirks'].update(
+        AvoidRuntimeDefrag=True, DevirtualiseMmio=False, EnableSafeModeSlide=True, EnableWriteUnprotector=False,
+        ProtectUefiServices=True, ProvideCustomSlide=True, RebuildAppleMemoryMap=True, ResizeAppleGpuBars=-1,
+        SetupVirtualMap=True, SyncRuntimePermissions=True)
+    c['DeviceProperties'] = {'Add': {}, 'Delete': {}}
+
+    k = c['Kernel']
+    k['Add'], k['Block'], k['Force'], k['Patch'] = kext_add, [], [], []
+    # Ice Lake (MacBookPro16,2) CPUID: macOS has no Arrow Lake power-management tables.
+    k['Emulate'].update(Cpuid1Data=bytes.fromhex('e5060700' + '00' * 12), Cpuid1Mask=bytes.fromhex('ffffffff' + '00' * 12),
+                        DummyPowerManagement=False, MinKernel='', MaxKernel='')
+    k['Quirks'].update(
+        AppleXcpmCfgLock=True, CustomSMBIOSGuid=True, DisableIoMapper=True, DisableIoMapperMapping=True,
+        DisableLinkeditJettison=True, PanicNoKextDump=True, PowerTimeoutKernelPanic=True, ProvideCurrentCpuInfo=True,
+        XhciPortLimit=False)
+
+    m = c['Misc']
+    m['BlessOverride'], m['Entries'], m['Tools'] = [], [], [
+        {'Arguments': '', 'Auxiliary': True, 'Comment': '', 'Enabled': True, 'Flavour': 'OpenShell:UEFIShell:Shell',
+         'FullNvramAccess': False, 'Name': 'OpenShell', 'Path': 'OpenShell.efi', 'RealPath': False, 'TextMode': False}]
+    m['Boot'].update(HibernateMode='None', PickerMode='Builtin', PollAppleHotKeys=True, ShowPicker=True, Timeout=10, HideAuxiliary=True)
+    m['Debug'].update(AppleDebug=True, ApplePanic=True, DisableWatchDog=True, Target=67)
+    m['Security'].update(AllowSetDefault=True, BlacklistAppleUpdate=True, DmgLoading='Signed', ExposeSensitiveData=6,
+                         ScanPolicy=0, SecureBootModel='Disabled', Vault='Optional')
+
+    nv = c['NVRAM']
+    nv['Add'][APPLE].update({'boot-args': BOOT_ARGS, 'csr-active-config': bytes(4), 'prev-lang:kbd': b'zh-Hans:252'})
+    nv['Delete'].setdefault(APPLE, [])
+    for key in ('boot-args', 'csr-active-config', 'prev-lang:kbd'):
+        if key not in nv['Delete'][APPLE]:
+            nv['Delete'][APPLE].append(key)
+    nv['WriteFlash'] = True
+
+    p = c['PlatformInfo']
+    p.update(Automatic=True, UpdateSMBIOSMode='Custom', UpdateDataHub=True, UpdateNVRAM=True, UpdateSMBIOS=True)
+    p['Generic'].update(SystemProductName=MODEL, **identity)
+
+    u = c['UEFI']
+    u['Drivers'] = [{'Arguments': '', 'Comment': '', 'Enabled': True, 'HideVerbose': False, 'LoadEarly': False, 'Path': d} for d in DRIVERS]
+    u['ReservedMemory'] = []
+    u['Quirks'].update(EnableVectorAcceleration=True, ReleaseUsbOwnership=True, RequestBootVarRouting=True, ResizeGpuBars=-1)
+    return c
+
+
+def run_tool(oc, tool, *args):
+    suffix = {'Linux': '.linux', 'Windows': '.exe'}.get(platform.system(), '')
+    path = CACHE / (tool + suffix)
+    extract(oc, 'Utilities/%s/%s%s' % (tool, tool, suffix), path)
+    path.chmod(0o755)
+    return subprocess.run([str(path), *args], capture_output=True, text=True)
+
+
+def make_identity(oc):
+    out = run_tool(oc, 'macserial', '-m', MODEL, '-n', '1').stdout.strip().splitlines()
+    serial, mlb = (x.strip() for x in out[-1].split('|'))
+    return {'SystemSerialNumber': serial, 'MLB': mlb, 'SystemUUID': str(uuid.uuid4()).upper(), 'ROM': secrets.token_bytes(6)}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--acpi', type=Path, help='folder with the T14p ACPI dump (apic.dat)')
+    ap.add_argument('--smbios', action='store_true', help='generate a private serial/MLB/UUID/ROM')
+    a = ap.parse_args()
+
+    if a.acpi:
+        table, note = madt.convert(find_madt(a.acpi))
+    else:
+        table, note = madt.fallback(), 'generic 225H table (no T14p dump supplied)'
+    print('MADT:', note)
+
+    oc = fetch('OpenCore')
+    efi = DIST / 'EFI'
+    if efi.exists():
+        shutil.rmtree(efi)
+    acpi, kexts = efi / 'OC/ACPI', efi / 'OC/Kexts'
+    acpi.mkdir(parents=True)
+    extract(oc, 'X64/EFI/BOOT/BOOTx64.efi', efi / 'BOOT/BOOTx64.efi')
+    extract(oc, 'X64/EFI/OC/OpenCore.efi', efi / 'OC/OpenCore.efi')
+    extract(oc, 'X64/EFI/OC/Tools/OpenShell.efi', efi / 'OC/Tools/OpenShell.efi')
+    for d in DRIVERS:
+        if d == 'LegionCbmrFix.efi':
+            extract(fetch('LegionCbmrFix'), d, efi / 'OC/Drivers' / d)
+        else:
+            extract(oc, 'X64/EFI/OC/Drivers/' + d, efi / 'OC/Drivers' / d)
+    for t in ACPI:
+        if t in SOURCES:
+            (acpi / t).write_bytes(fetch(t))
+        else:
+            extract(oc, 'Docs/AcpiSamples/Binaries/' + t, acpi / t)
+    if table:
+        (acpi / 'APIC-T14P.aml').write_bytes(table)
+
+    identity = {'SystemSerialNumber': '', 'MLB': '', 'SystemUUID': '', 'ROM': bytes(6)}
+    if a.smbios:
+        identity = make_identity(oc)
+    with zipfile.ZipFile(io.BytesIO(oc)) as z:
+        sample = z.read('Docs/Sample.plist')
+    config = efi / 'OC/config.plist'
+    config.write_bytes(plistlib.dumps(configure(sample, install_kexts(kexts), table, identity), sort_keys=False))
+
+    check = run_tool(oc, 'ocvalidate', str(config))
+    print((check.stdout + check.stderr).strip())
+    if check.returncode:
+        sys.exit('ocvalidate reported problems')
+    print('built', efi)
+    if not a.smbios:
+        print('SMBIOS identity is empty: rebuild with --smbios before booting macOS')
+
+
+if __name__ == '__main__':
+    main()
