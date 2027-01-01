@@ -6,6 +6,9 @@
 |---|---|---|---|---|---|---|
 | `IntelMausiEthernet/` | [Mieze/IntelMausiEthernet](https://github.com/Mieze/IntelMausiEthernet) | `b50f9d21837874d58592b9fcf7d06b68688c89af`（3.1.0，2026-11-13） | GPL-2.0，另含 APSL 文件；见目录内 `gpl.txt`、`APPLE_LICENSE` | 有线网卡 I219-V `8086:57A1`；上游发行版 3.0.1 不支持这个 ID | 无，源码与上游一致 | `tools/build_mausi.sh` → `prebuilt/IntelMausiEthernet-3.1.0-b50f9d2.zip` |
 | `Airportitlwm-BE201/` | [wqhqq1/Airportitlwm-BE201](https://github.com/wqhqq1/Airportitlwm-BE201) | `b71049cf1a650f2a2fce6bfa5f4e2830f0dff50a`（2026-11-16） | 各组件自带 GPL-2.0 等许可证，Intel 固件另有许可；仓库无整体许可证，作者同意公开收录（由机主确认） | BE201 Wi-Fi `8086:7740` 与蓝牙 `8087:0037` | 无，源码与上游一致 | 目前使用作者发布的 Tahoe 成品，构建时核对 SHA-256；源码用于后续修复，入口为 `wifi/airportbz/scripts/build-tahoe-macos.sh` 和 `bluetooth/` 下各 `build.py`（尚未在本项目中编译过） |
+| `ThinkBook-14-G7-IAH/` | [Fromnowon/ThinkBook-14-G7-IAH-Hackintosh](https://github.com/Fromnowon/ThinkBook-14-G7-IAH-Hackintosh) | `2bd46e3d5efb8a83fc7bf977612340c39759ade7`（2026-12-26），只收录用到的子目录 | 各部分许可证见 `licenses/`；自有代码无单独许可证，作者同意公开收录（由机主确认） | 内置麦克风 `ArlDmic`、CPU 满频 `ThinkBookHWPFix`、I219-V 补丁 | 收录时与上游一致；改动见后续提交 | 见下方“自行编译的成品” |
+| `S0ixStandby/` | [labrouss/S0ixStandby](https://github.com/labrouss/S0ixStandby) | `dc043cdf1a963980530c196cbdb35b0909583b43`（0.13.1，2026-12-31），未收录菜单栏应用、图片和部分文档 | BSD-3-Clause | 睡眠与唤醒 | 无 | 见下方“自行编译的成品” |
+| `libfprint-synaptics/` | [libfprint](https://gitlab.freedesktop.org/libfprint/libfprint) 的 `libfprint/drivers/synaptics` | `e7d5dff00aec813df43ed8d13dcd5b5e6ee1ca9b`（2026-12-03） | LGPL-2.1-or-later，见 `COPYING` | 指纹 `06CB:00F9` 的协议参考 | 无；macOS 版程序在 `drivers/fingerprint/` | 不直接编译 |
 
 ## 编译依赖（不收录）
 

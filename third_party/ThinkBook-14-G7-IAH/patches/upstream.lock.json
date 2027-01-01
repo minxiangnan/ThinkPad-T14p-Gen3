@@ -1,0 +1,290 @@
+{
+  "target": {
+    "model": "Lenovo ThinkBook 14 G7+ IAH (21TK)",
+    "bios": "R6CN24WW",
+    "os": "macOS Tahoe 26.0 (25A354)",
+    "platform": "Arrow Lake-H (Core Ultra 9 285H / Arc 140T)"
+  },
+  "dependencies": {
+    "OpenCorePkg": {
+      "url": "https://github.com/acidanthera/OpenCorePkg.git",
+      "ref": "1.0.8"
+    },
+    "MacKernelSDK": {
+      "url": "https://github.com/acidanthera/MacKernelSDK.git",
+      "ref": "a2ba595"
+    },
+    "S0ixStandby": {
+      "url": "https://github.com/labrouss/S0ixStandby.git",
+      "ref": "v0.5.15",
+      "patches": [
+        {
+          "file": "patches/s0ixstandby/0001-21tk-cpu-c5-pmc.patch",
+          "status": "production"
+        }
+      ]
+    },
+    "IntelMausiEthernet": {
+      "url": "https://github.com/Mieze/IntelMausiEthernet.git",
+      "commit": "b50f9d21837874d58592b9fcf7d06b68688c89af",
+      "patches": [
+        {
+          "file": "patches/i219-v/0001-i219-v24-k1-phy-s0ix-v4.patch",
+          "status": "production"
+        }
+      ]
+    },
+    "Eric-AirportItlwm": {
+      "url": "https://github.com/Ersiter/Eric-AirportItlwm.git",
+      "commit": "8abe57119878559506af6cddb4bb5416299ffee0",
+      "patches": [
+        {
+          "file": "patches/be200/0001-25A354-scan.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/be200/0002-25A354-infra-protocol.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/be200/0003-25A354-oui-and-assoc-state.patch",
+          "status": "production"
+        }
+      ]
+    },
+    "VoodooI2C": {
+      "url": "https://github.com/VoodooI2C/VoodooI2C.git",
+      "ref": "2.9.1",
+      "submodules": {
+        "VoodooGPIO": {
+          "url": "https://github.com/VoodooI2C/VoodooGPIO.git",
+          "commit": "733dc8"
+        },
+        "VoodooI2CHID": {
+          "url": "https://github.com/VoodooI2C/VoodooI2CHID.git",
+          "commit": "a478fd6"
+        }
+      },
+      "patches": [
+        {
+          "file": "patches/voodoo-i2c/lpss-pm/0001-controller-lpss-d3-pm.patch",
+          "apply_dir": "VoodooI2C/VoodooI2CController/PCI",
+          "status": "production"
+        },
+        {
+          "file": "patches/voodoo-i2c/gpio-intc105e/0001-voodoogpio-intel.patch",
+          "apply_dir": "Dependencies/VoodooGPIO",
+          "status": "production"
+        },
+        {
+          "file": "patches/voodoo-i2c/goodix-hid/0001-device.patch",
+          "apply_dir": "VoodooI2C Satellites/VoodooI2CHID",
+          "status": "production"
+        },
+        {
+          "file": "patches/voodoo-i2c/goodix-hid/0002-goodix-wake.patch",
+          "apply_dir": "VoodooI2C Satellites/VoodooI2CHID/VoodooI2CHID",
+          "status": "production"
+        },
+        {
+          "file": "patches/voodoo-i2c/goodix-hid/0003-sensor-hub-i2c-match.patch",
+          "apply_dir": "VoodooI2C Satellites/VoodooI2CHID",
+          "status": "production"
+        }
+      ]
+    },
+    "ArrowWhatever": {
+      "url": "https://github.com/Mountainatic/ArrowWhatever.git",
+      "commit": "555fbb2f3c29a1a1b2c5a298ee2107222d28baf4",
+      "note": "Reference base for uncompressed eDP 120 Hz modeset & XeGfxDisplay B1 NVRAM persistence",
+      "patches": [
+        {
+          "file": "patches/graphics/0001-120hz-clock.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0002-xegfxdisplay-b1-persist.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0003-xemtl-fast-desc-snapshot.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0004-xegfx-c1-cursor-legacy-fastpath.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0005-xegfx-pm-cursor-reapply.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0006-xemtl-window-anim-pipelining.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0007-xegfxaccel-dm-dup-willsleep-guard.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0008-xegfx-darkwake-d3-ioctl-gate.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0009-xegfx-irqoff-bootarg-and-pm-diag.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0010-xemtl-daily-perf-rootfix.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0011-xemtl-stagemgr-lockfree-and-arena.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0012-xegfx-sandbox-xgdr-open-close.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0013-xegfxaccel-sandbox-xgdr-open-close.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0014-libdrm-sandbox-xgdr-virtual-fd.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0015-xemtl-stagemgr-deadlock-and-cmdbuf-reuse.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0016-xemtl-sandbox-xdg-runtime-dir.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0017-xemtl-sandbox-shader-cache.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0018-xegfx-dyn-psr1-and-arl-dc5-diag.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0019-xkpi-dyn-psr1-ondemand-vblank.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0020-xegfx-mem-vmpool-and-surfsync-sysctl.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0021-xkpi-iosurface-implicit-gpu-fence.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0022-xegfxaccel-client-iosurface-ticket.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0023-xemtl-shared-cache-hc-lru-xgdr-and-async-surf-flush.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0024-xemtl-resset-hash-dyn-ssbo-and-fast-cache.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0025-mesa-anv-dyn-ssbo-push-and-bulk-desc-copy.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0026-xemtl-stagemgr-60fps-ccs-standin-pool-and-zero-arc.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0027-mesa-anv-offscreen-fast-clear-and-runtime-state-fastpath.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0028-xegfx-shmem-contiguous-multipage-runs.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0029-xemtl-xres-pool-guard-and-witness-wraparound.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0030-xegfx-media-gt1-huc-gsc-wc-and-slpc-clflush.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0031-mesa-anv-video-decode-auto-enable-and-dpb-sanitize.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0032-videotoolbox-gen12-av1-filmgrain-fallback-and-64-bindings.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0033-xemtl-intelxe-videotoolbox-registration.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0034-xegfxdisplay-b1-probe-sync.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0035-xegfx-shmem-contig-adaptive-backoff.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0036-xemtl-tile4-scanout-id-guard-and-retire-order.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0037-xemtl-tiered-mem-pools-for-clients.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0038-xegfxdisplay-s0ix-power-states-and-pwrs-wake.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0039-xegfx-s0ix-pm-framework-d3hot-and-persist-mode3.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0041-xegfx-21tk-fbreloc.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0042-xegfx-aux-before-timing-fallback.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0043-xegfxdisplay-7d51-match.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0044-xemtl-7d51-match.patch",
+          "status": "production"
+        },
+        {
+          "file": "patches/graphics/0045-xkpi-media-gt-status.patch",
+          "status": "production"
+        }
+      ]
+    },
+    "drm-kmod": {
+      "url": "https://github.com/freebsd/drm-kmod",
+      "commit": "c16de0f9fa",
+      "patches": [
+        {
+          "file": "patches/graphics/0040-drm-kmod-intel-gt-pm-s2idle-keep-rc6.patch",
+          "status": "production"
+        }
+      ]
+    }
+  }
+}
