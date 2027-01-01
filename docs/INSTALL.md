@@ -19,6 +19,10 @@
 | Ethernet LAN | 开启，便于安装时联网 |
 | 安全芯片 TPM | 保持开启，不要清除 |
 
+## 装哪个版本
+
+Apple 目前最新是 26.7.5，但无线、蓝牙和显卡驱动的作者都只在 **26.7.3（25G342）** 上验证过。建议第一次先装 26.7.3，逐项跑通后再升级；两个版本都能用 `softwareupdate --fetch-full-installer --full-installer-version` 下载。
+
 ## 制作外置盘
 
 1. 外置盘用 GPT：一个 1 GB 以上的 FAT32 分区，其余留给 macOS。**抹盘前核对磁盘编号。**
@@ -36,18 +40,14 @@
 
 ## 失败时要留下什么
 
-- 屏幕最后几行的清晰照片
-- FAT32 分区根目录的 `opencore-*.txt`
-- 能进系统时：`/Library/Logs/DiagnosticReports` 下的 `.panic` 文件
-
-提交 Issue 前先删去序列号、MAC、Wi-Fi 名称和用户名。
+见 [日志与排错](DEBUG.md)。
 
 | 停在 | 先查 |
 |---|---|
 | OpenCore 菜单之前 | 安全启动是否关闭、EFI 路径是否正确 |
 | `EXITBS:START` 之后无输出 | DMAR、Booter 设置、VT-d |
 | CPU 启动或 `LAPIC` 附近 | 是否用了本机 `apic.dat` 构建 |
-| `Waiting for root device` | USB 接口，换另一个口；日志里四条 DSDT 补丁是否都已应用 |
+| `Waiting for root device` | USB 接口，换另一个口；日志里七条 DSDT 补丁是否都已应用 |
 | 有日志但黑屏 | UEFIGraphicsFB |
 
 ## 进入系统后

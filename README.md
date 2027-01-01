@@ -3,18 +3,18 @@
 联想 ThinkPad T14p Gen 3（Core Ultra 5 225H / Arc 130T）的 OpenCore 适配仓库。唯一目标是 **macOS Tahoe** 最新正式版（目前 26.7.5）日用可用，逐项修复。
 
 > [!WARNING]
-> **当前处于 v0.2 首次引导准备阶段，还没有在 T14p 上启动过。** 配置通过了 `ocvalidate` 和离线检查，这只说明格式正确，不说明能启动。“本机”一列是 Windows 实测采集，“状态”一列没有任何一项是 T14p 上的 macOS 实测结果。
+> **当前处于 v0.3 首次引导准备阶段，还没有在 T14p 上启动过。** 配置通过了 `ocvalidate` 和离线检查，这只说明格式正确，不说明能启动。“本机”一列是 Windows 实测采集，“状态”一列没有任何一项是 T14p 上的 macOS 实测结果。
 
 ## 硬件与状态
 
 | 硬件 | 本机 | 方案 | 状态 |
 |---|---|---|---|
-| 引导 | BIOS R2WET44W (1.26) | OpenCore 1.0.9 DEBUG，`MacBookPro16,2` | 待首次启动 |
+| 引导 | BIOS R2WET44W (1.26) | OpenCore 1.0.9 DEBUG（最新版），图形菜单，日志自动写入 EFI 分区，`MacBookPro16,2` | 待首次启动 |
 | CPU | 225H，4P + 8E + 2LP-E，无超线程 | MADT 转换 + Ice Lake CPUID 仿冒 | 待测 |
-| 核显 | Arc 130T `8086:7D51` | 第一阶段 UEFIGraphicsFB（无加速）；第二阶段 WTLIntelGfx | 待测；同款核显已在 ThinkBook 上加速成功 |
+| 核显 | Arc 130T `8086:7D51` | 安全版 UEFIGraphicsFB（无加速）；加速版 EFI 已备好配置，系统组件待第一次启动后安装 | 待测；同款核显已在 ThinkBook 上加速成功 |
 | 屏幕 | MNE507ZA2-3，3072×1920，120 Hz | 随图形栈处理 | 待测 |
-| Wi-Fi | Intel BE201 `8086:7740` | [BE201 专用驱动](https://github.com/wqhqq1/Airportitlwm-BE201) 1.4.4 | 待测；作者称已支持 AirDrop |
-| 蓝牙 | Intel BE201 `8087:0037` | 同一套驱动的蓝牙组件 | 待测；同型号在作者机器上可用 |
+| Wi-Fi | Intel BE201 `8086:7740` | [BE201 专用驱动](https://github.com/wqhqq1/Airportitlwm-BE201) 1.4.4 | 待测；作者在 26.7.3 上使用 |
+| 蓝牙 | Intel BE201 `8087:0037` | 同一套驱动的蓝牙组件 | 待测；作者在 26.7.3 上使用 |
 | 有线 | I219-V `8086:57A1` | 自行编译的 IntelMausiEthernet 3.1.0 | 待测 |
 | 声卡 | Realtek ALC257 `10EC:0257`，控制器 `8086:7728` | SimpleHDA 1.0.3 + `alcid=18` | 待测；同款芯片在 ThinkBook 的 26.7.3 上正常 |
 | 键盘 / 小红点 | PS/2，`LEN0071` / `LEN0321` | VoodooPS2 | 待测 |
@@ -25,11 +25,11 @@
 | 睡眠 | S0ix | 第三阶段 | 未开始 |
 | 指纹、红外人脸、NPU | | | 预期不可用或需长期研究 |
 
-“完美”有硬边界：参考机型至今也没有解决随航、NPU 和 USB4。本仓库会把这些如实列为限制。
+“完美”有硬边界：参考机型至今也没有解决 NPU 和 USB4；隔空类功能按需求不做。显卡加速驱动上游仍标为测试版，未经 T14p 长时间验证前不能当作稳定。本仓库会把这些如实列为限制。
 
 ## DSDT 补丁
 
-T14p 的固件把 USB、触控板、声卡和网卡放在条件块里，后面又无条件引用它们；macOS 加载时会找不到这些设备。[`tools/dsdt_patches.py`](tools/dsdt_patches.py) 用四条补丁解决，并在构建时用真实 DSDT 核对。**升级 BIOS 后必须重新采集再构建。**
+T14p 的固件把 USB、触控板、声卡和网卡放在条件块里，后面又无条件引用它们；macOS 加载时会找不到这些设备。[`tools/dsdt_patches.py`](tools/dsdt_patches.py) 用七条补丁解决，并在构建时用真实 DSDT 核对。**升级 BIOS 后必须重新采集再构建。**
 
 ## 开始使用
 
@@ -64,6 +64,7 @@ T14p 的固件把 USB、触控板、声卡和网卡放在条件块里，后面�
 ## 文档
 
 - [安装与回退](docs/INSTALL.md)
+- [日志与排错](docs/DEBUG.md)
 - [路线图与验收标准](docs/ROADMAP.md)
 - [从参考仓库吸收了什么](docs/REFERENCES.md)
 - [第三方代码登记](third_party/README.md)

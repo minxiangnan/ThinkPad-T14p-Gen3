@@ -21,11 +21,43 @@ def _unwrap(pkglen, scope, tail):
     return b'\xa0' + pkglen + GUARD + tail, b'\x10' + pkglen + scope + tail
 
 
+# XHCI 里先建三个值为 0 的变量，再用模块级 Store 从固件变量复制端口数量。macOS 推迟执行 Store，
+# 期间读到的是 0。改成同名方法，每次调用都直接读取固件变量，长度不变，多余字节用空操作补齐。
+# 中间的 AHWA 和 PPID（0x3A）保持原样，同时保证只命中 PC00 下的 XHCI。
+NOOP = b'\xa3'
+_MIDDLE = b'\x08AHWA\x01\x08PPID' + bytes.fromhex('0a3a')
+
+
+def _getter(name):
+    """Method (name) { Return (\\name) }，共 13 字节。"""
+    return b'\x14\x0c' + name + b'\x00\xa4\\' + name
+
+
+XHCI_FIND = (b'\x08DUWS\x00\x08PU2C\x00\x08PU3C\x00' + _MIDDLE
+             + b''.join(b'\x70\\' + n + n for n in (b'DUWS', b'PU2C', b'PU3C')))
+XHCI_REPLACE = (_getter(b'DUWS') + NOOP * 5 + _MIDDLE
+                + _getter(b'PU2C') + _getter(b'PU3C') + NOOP * 4)
+
+# PC00.SBSC 的 SBRG（芯片寄存器基址）是同样的写法：复制前为 0，寄存器访问会落到错误地址。
+SBRG_FIND = b'\x08SBRG\x00\x70\\SBRGSBRG'
+SBRG_REPLACE = b'\x14\x0fSBRG\x00\xa4\\SBRG' + NOOP * 3
+
+# 触控板描述方法（HIDG/HIDD/I2CM）所在的 If (PCHA == 0) 后面带有 Else，不能直接改成 Scope，
+# 否则 Else 失去配对。改为恒真条件（对 0 连续取反五次），不再依赖当时能否读到固件变量。
+# 依据：Windows 中触控板由 PC00.I2C0 驱动，它用到的方法只存在于这个分支，说明本机 PCHA 必为 0。
+PCHA_IS_ZERO = b'\x93PCHA\x00'
+ALWAYS_TRUE = b'\x92' * 5 + b'\x00'
+HIDG_TAIL = bytes.fromhex('104e3a2e') + b'_SB_PC00\x08HIDG'
+
+
 # 每项：（说明，查找，替换，应命中次数）
 PATCHES = [
     ('PCHS guard: SBUS', *_unwrap(bytes.fromhex('36'), PC00_SCOPE, bytes.fromhex('5b82')), 1),
     ('PCHS guard: XHCI/HDAS/GLAN', *_unwrap(bytes.fromhex('86e601'), ROOT_SCOPE, b'\x10'), 1),
     ('PCHS guard: I2C/SAT0/CNVW', *_unwrap(bytes.fromhex('8b3d02'), ROOT_SCOPE, b'\x10'), 1),
+    ('XHCI port counts -> methods', XHCI_FIND, XHCI_REPLACE, 1),
+    ('SBSC SBRG -> method', SBRG_FIND, SBRG_REPLACE, 1),
+    ('PCHA guard: touchpad methods', b'\xa0\x4f\x50' + PCHA_IS_ZERO + HIDG_TAIL, b'\xa0\x4f\x50' + ALWAYS_TRUE + HIDG_TAIL, 1),
     # macOS 不认任何 Windows 的 _OSI 名称，OSYS 会停在 0x03E8，触控板因此拿到旧式中断描述。
     # 把缺省值改为 0x07DF（Windows 10）；Windows 自身随后会重新赋值，不受影响。
     ('OSYS default -> Windows 2015', bytes.fromhex('700be803') + b'OSYS', bytes.fromhex('700bdf07') + b'OSYS', 3),

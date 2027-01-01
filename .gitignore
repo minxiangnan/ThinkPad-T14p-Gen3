@@ -9,3 +9,5 @@ __pycache__/
 .claude/
 # 自己编写的 ACPI 表需要提交成品，构建时不依赖 iasl
 !acpi/*.aml
+# 收集脚本已去除身份信息的日志允许提交
+!t14p-logs/**

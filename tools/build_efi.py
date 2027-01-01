@@ -7,7 +7,7 @@
 
 Output: dist/EFI. dist/ and .cache/ are git-ignored; an EFI built with --smbios must never be published.
 """
-import argparse, hashlib, io, json, os, platform, plistlib, secrets, shutil, subprocess, sys, urllib.request, uuid, zipfile
+import argparse, concurrent.futures, hashlib, io, json, os, platform, plistlib, secrets, shutil, subprocess, sys, urllib.request, uuid, zipfile
 from pathlib import Path
 
 import dsdt_patches
@@ -17,10 +17,17 @@ ROOT = Path(__file__).resolve().parent.parent
 CACHE, DIST = ROOT / '.cache', ROOT / 'dist'
 SOURCES = json.loads((ROOT / 'tools/sources.json').read_text())
 MODEL = 'MacBookPro16,2'
+# 显卡加速版（--graphics）额外使用的参数，取自 ThinkBook 14 G7+（同为 225H + 8086:7D51 + 3072x1920）在 26.7.3 上的可用配置。
+# 代价：XeGfx 是未经 Apple 签名的驱动，csr-active-config 0x0A43 放宽 SIP，amfi_get_out_of_my_way 关闭代码签名强制检查，
+# 系统防护会明显变弱。因此默认构建不启用，只有系统里已经装好 XeGfx 组件时才使用这一版。
+GRAPHICS_ARGS = ' xegfx.irqoff_check=0 -xedisp=1 xegfx.nvram_trace=0 amfi_get_out_of_my_way=0x1 ipc_control_port_options=0'
+GRAPHICS_CSR = bytes.fromhex('430a0000')
 APPLE = '7C436110-AB2A-4BBB-A880-FE41995C9F82'
 # alcid=18：ALC257 的声卡布局，同为 225H + ALC257 的 ThinkBook 14 G7+ 在 26.7.3 上用它配合 SimpleHDA 正常发声。
+# msgbuf=1048576：把内核日志缓冲区加大到 1 MB，启动早期的信息不会在收集前被覆盖。
+# be201_awdl_*=0：不需要隔空类功能，关闭 AWDL，避免无线网卡周期性切换信道造成延迟抖动。
 # -vi2c-force-polling：VoodooGPIO 不支持 Arrow Lake 的 GPIO 控制器（INTC105E），触控板只能轮询。
-BOOT_ARGS = '-v keepsyms=1 debug=0x100 revpatch=sbvmm,cpuname revcpu=1 -vi2c-force-polling alcid=18'
+BOOT_ARGS = '-v keepsyms=1 debug=0x100 revpatch=sbvmm,cpuname revcpu=1 -vi2c-force-polling alcid=18 msgbuf=1048576 be201_awdl_vif=0 be201_awdl_auto=0'
 
 # 本项目只面向 macOS Tahoe（Darwin 25），不再携带 Sequoia 驱动，见 AGENTS.md 的“目标系统”。
 TAHOE = ('25.0.0', '25.99.99')
@@ -59,7 +66,8 @@ PLUGINS = {
     'VoodooPS2Controller.kext': ('+', ['VoodooInput', 'VoodooPS2Keyboard', 'VoodooPS2Mouse']),
     'VoodooI2C.kext': ('-', ['VoodooGPIO', 'VoodooI2CServices']),
 }
-DRIVERS = ['OpenRuntime.efi', 'OpenHfsPlus.efi', 'ResetNvramEntry.efi', 'ToggleSipEntry.efi', 'LegionCbmrFix.efi']
+# OpenCanopy 是 OpenCore 的图形启动界面，图标和字体来自 OcBinaryData；资源缺失时 OpenCore 会自动退回文字菜单。
+DRIVERS = ['OpenRuntime.efi', 'OpenHfsPlus.efi', 'OpenCanopy.efi', 'ResetNvramEntry.efi', 'ToggleSipEntry.efi', 'LegionCbmrFix.efi']
 # SSDT-USBX-T14P 是本仓库 acpi/ 里自己写的表：固件已有名为 EC 的控制器，不能再用会重复创建 EC 的通用表。
 ACPI = ['SSDT-PLUG-ALT.aml', 'SSDT-USBX-T14P.aml', 'SSDT-RTCAWAC.aml', 'SSDT-PNLF.aml']
 
@@ -84,6 +92,34 @@ def fetch(name):
     if hashlib.sha256(data).hexdigest() != src['sha256']:
         sys.exit('%s: cached file does not match its pinned SHA-256; delete %s' % (name, path))
     return data
+
+
+def install_resources(dest):
+    """下载图形界面资源到 EFI/OC/Resources。
+
+    只取 GoldenGate 主题、标签和字体，不下载整个 65 MB 的仓库；每个文件都按 ocbinarydata.json 核对 SHA-256。
+    """
+    pin = json.loads((ROOT / 'tools/ocbinarydata.json').read_text())
+    base = pin['repository'].replace('github.com', 'raw.githubusercontent.com') + '/' + pin['revision'] + '/'
+
+    def get(item):
+        name, sha = item
+        cached = CACHE / 'ocbinarydata' / name
+        if not cached.is_file() or hashlib.sha256(cached.read_bytes()).hexdigest() != sha:
+            with urllib.request.urlopen(base + name, timeout=60) as r:
+                data = r.read()
+            if hashlib.sha256(data).hexdigest() != sha:
+                raise ValueError('%s: SHA-256 mismatch' % name)
+            cached.parent.mkdir(parents=True, exist_ok=True)
+            cached.write_bytes(data)
+        target = dest / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(cached, target)
+
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        list(pool.map(get, pin['files'].items()))
+    # Audio 目录只用于启动语音，本配置不启用；保留空目录，避免 OpenCore 报告资源不完整。
+    (dest / 'Resources/Audio').mkdir(parents=True, exist_ok=True)
 
 
 def extract(data, prefix, dest):
@@ -168,7 +204,7 @@ def find_madt(folder):
     sys.exit('no apic.dat in %s' % folder)
 
 
-def configure(sample, kext_add, madt_table, identity):
+def configure(sample, kext_add, madt_table, identity, graphics=False):
     c = plistlib.loads(sample)
     for key in [k for k in c if k.startswith('#')]:
         del c[key]
@@ -203,15 +239,34 @@ def configure(sample, kext_add, madt_table, identity):
     m['BlessOverride'], m['Entries'], m['Tools'] = [], [], [
         {'Arguments': '', 'Auxiliary': True, 'Comment': '', 'Enabled': True, 'Flavour': 'OpenShell:UEFIShell:Shell',
          'FullNvramAccess': False, 'Name': 'OpenShell', 'Path': 'OpenShell.efi', 'RealPath': False, 'TextMode': False}]
-    m['Boot'].update(HibernateMode='None', PickerMode='Builtin', PollAppleHotKeys=True, ShowPicker=True, Timeout=10, HideAuxiliary=True)
-    m['Debug'].update(AppleDebug=True, ApplePanic=True, DisableWatchDog=True, Target=67)
+    m['Boot'].update(HibernateMode='None', PickerMode='External', PickerVariant='Acidanthera\\GoldenGate', PickerAttributes=17,
+                     PollAppleHotKeys=True, ShowPicker=True, Timeout=10, HideAuxiliary=True)
+    # PickerAttributes 17 = 1（使用卷自带图标）+ 16（允许鼠标指针）。
+    # 日志：Target 67 = 1（启用）+ 2（屏幕）+ 64（写入 EFI 分区根目录的 opencore-日期.txt）。
+    # DisplayLevel 0x80000042 = 错误 + 警告 + 一般信息；更细的级别会明显拖慢启动。
+    # ApplePanic 把内核崩溃写成 panic-日期.txt；SysReport 首次启动时把本机固件信息写到 EFI/OC/SysReport。
+    m['Debug'].update(AppleDebug=True, ApplePanic=True, DisableWatchDog=True, DisplayLevel=0x80000042,
+                      SysReport=True, Target=67)
     m['Security'].update(AllowSetDefault=True, BlacklistAppleUpdate=True, DmgLoading='Signed', ExposeSensitiveData=6,
                          ScanPolicy=0, SecureBootModel='Disabled', Vault='Optional')
 
     nv = c['NVRAM']
-    nv['Add'][APPLE].update({'boot-args': BOOT_ARGS, 'csr-active-config': bytes(4), 'prev-lang:kbd': b'zh-Hans:252'})
+    # 两个 bluetooth* 变量让 bluetoothd 接受非苹果蓝牙控制器，BE201 驱动作者在 Tahoe 上同样需要它们。
+    nv['Add'][APPLE].update({
+        'boot-args': BOOT_ARGS, 'csr-active-config': bytes(4), 'prev-lang:kbd': b'zh-Hans:252',
+        'bluetoothExternalDongleFailed': bytes(1), 'bluetoothInternalControllerInfo': bytes(14)})
+    if graphics:
+        nv['Add'][APPLE]['boot-args'] += GRAPHICS_ARGS
+        nv['Add'][APPLE]['csr-active-config'] = GRAPHICS_CSR
+        nv['Add'][APPLE]['xegfx-disp-bootarm'] = bytes(4)
+        # XeGfx 自己接管屏幕；无加速的 UEFIGraphicsFB 必须让位，否则两者会抢同一个显示输出。
+        for entry in k['Add']:
+            if entry['BundlePath'] == 'UEFIGraphicsFB.kext':
+                entry['Enabled'] = False
     nv['Delete'].setdefault(APPLE, [])
-    for key in ('boot-args', 'csr-active-config', 'prev-lang:kbd'):
+    # 先删除再写入，保证每次启动用的都是配置里的值，而不是上次留在 NVRAM 里的旧值。
+    for key in ('boot-args', 'csr-active-config', 'prev-lang:kbd', 'bluetoothExternalDongleFailed',
+                'bluetoothInternalControllerInfo'):
         if key not in nv['Delete'][APPLE]:
             nv['Delete'][APPLE].append(key)
     nv['WriteFlash'] = True
@@ -245,6 +300,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--acpi', type=Path, help='folder with the T14p ACPI dump (apic.dat)')
     ap.add_argument('--smbios', action='store_true', help='generate a private serial/MLB/UUID/ROM')
+    ap.add_argument('--graphics', action='store_true',
+                    help='另外生成 dist/EFI-graphics：显卡加速版，会放宽 SIP 和 AMFI，需先在系统里安装 XeGfx 组件')
     a = ap.parse_args()
 
     if a.acpi:
@@ -274,6 +331,7 @@ def main():
             extract(fetch('LegionCbmrFix'), d, efi / 'OC/Drivers' / d)
         else:
             extract(oc, 'X64/EFI/OC/Drivers/' + d, efi / 'OC/Drivers' / d)
+    install_resources(efi / 'OC')
     for t in ACPI:
         if (ROOT / 'acpi' / t).is_file():
             shutil.copyfile(ROOT / 'acpi' / t, acpi / t)
@@ -289,14 +347,25 @@ def main():
         identity = make_identity(oc)
     with zipfile.ZipFile(io.BytesIO(oc)) as z:
         sample = z.read('Docs/Sample.plist')
-    config = efi / 'OC/config.plist'
-    config.write_bytes(plistlib.dumps(configure(sample, install_kexts(kexts), table, identity), sort_keys=False))
+    kext_add = install_kexts(kexts)
 
-    check = run_tool(oc, 'ocvalidate', str(config))
-    print((check.stdout + check.stderr).strip())
-    if check.returncode:
-        sys.exit('ocvalidate reported problems')
-    print('built', efi)
+    def finish(folder, graphics):
+        config = folder / 'OC/config.plist'
+        config.write_bytes(plistlib.dumps(configure(sample, kext_add, table, identity, graphics), sort_keys=False))
+        check = run_tool(oc, 'ocvalidate', str(config))
+        print((check.stdout + check.stderr).strip())
+        if check.returncode:
+            sys.exit('ocvalidate reported problems')
+        print('built', folder)
+
+    finish(efi, False)
+    accelerated = DIST / 'EFI-graphics'
+    if accelerated.exists():
+        shutil.rmtree(accelerated)
+    if a.graphics:
+        # 两个版本共用同一组身份和驱动，只有 config.plist 不同；安全版始终保留作退路。
+        shutil.copytree(efi, accelerated)
+        finish(accelerated, True)
     if not a.smbios:
         print('SMBIOS identity is empty: rebuild with --smbios before booting macOS')
 
