@@ -29,16 +29,17 @@
 
 ## 开始使用
 
-1. **在 T14p 的 Windows 中采集硬件信息**（只读，不上传），以管理员身份运行：
+1. **在 T14p 的 Windows 中采集硬件信息**（采集只读；推送是单独一步），以管理员身份运行：
 
    ```powershell
    cd $env:USERPROFILE\Downloads
-   Invoke-WebRequest https://github.com/minxiangnan/ThinkPad-T14p-Gen3/archive/refs/heads/main.zip -OutFile t14p.zip
-   Expand-Archive t14p.zip -DestinationPath . -Force
-   powershell -ExecutionPolicy Bypass -File .\ThinkPad-T14p-Gen3-main\tools\collect_windows.ps1
+   git clone https://github.com/minxiangnan/ThinkPad-T14p-Gen3.git
+   cd ThinkPad-T14p-Gen3
+   powershell -ExecutionPolicy Bypass -File .\tools\collect_windows.ps1
+   powershell -ExecutionPolicy Bypass -File .\tools\push_dump.ps1
    ```
 
-   结果在 `ThinkPad-T14p-Gen3-main\t14p-dump`。
+   结果在 `t14p-dump`，第二个脚本把它推送到**私有**仓库 `ThinkPad-T14p-Gen3-dump`（ACPI 表是联想固件代码，不进公开仓库）。
 
 2. **把 `t14p-dump` 拷到 Mac 或 Linux，检查并构建**（需要 Python 3.8+）：
 
