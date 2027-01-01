@@ -21,7 +21,7 @@
 - 它的无线驱动面向独立网卡 BE200（`8086:272B`）；T14p 是 BE201（`8086:7740`）。
 - 它的 EC 唤醒和电池补丁针对 IdeaPad 系的 `VPC2004`；ThinkPad 用 `LEN0268` 一类接口。
 
-还参考了 [Fromnowon/ThinkBook-14-G7-IAH-Hackintosh](https://github.com/Fromnowon/ThinkBook-14-G7-IAH-Hackintosh) 和 [samwu07/xegfx-thinkbook14plus-mtl](https://github.com/samwu07/xegfx-thinkbook14plus-mtl)。感谢以上作者及 acidanthera、VoodooI2C、OpenIntelWireless、USBToolBox 等项目。
+麦克风、CPU 满频和有线网卡补丁来自 [Fromnowon/ThinkBook-14-G7-IAH-Hackintosh](https://github.com/Fromnowon/ThinkBook-14-G7-IAH-Hackintosh)，睡眠来自 [S0ixStandby](https://github.com/labrouss/S0ixStandby)，指纹协议来自 [libfprint](https://gitlab.freedesktop.org/libfprint/libfprint)，改动见[第三方代码登记](../third_party/README.md)。还参考了 [samwu07/xegfx-thinkbook14plus-mtl](https://github.com/samwu07/xegfx-thinkbook14plus-mtl)。感谢以上作者及 acidanthera、VoodooI2C、OpenIntelWireless、USBToolBox 等项目。
 
 ## 显卡加速组件（安装时下载，不收录）
 

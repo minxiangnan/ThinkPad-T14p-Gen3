@@ -18,7 +18,7 @@
 |---|---|---|
 | `IntelMausiEthernet-3.1.0-b50f9d2-57a1.zip` | 有线网卡 | `tools/build_mausi.sh` |
 | `ArlDmic-1.0.0-t14p.zip` | 麦克风的内核驱动、守护进程、CoreAudio 插件、诊断工具 | `tools/build_mic.sh` |
-| `T14p-kexts.zip` | S0ixStandby、DeepIdleInputWake、ThinkBookHWPFix | `tools/build_kexts.sh` |
+| `T14p-kexts.zip` | S0ixStandby、DeepIdleInputWake、ThinkBookHWPFix，以及本仓库自己写的 `drivers/npu`（T14pNPU） | `tools/build_kexts.sh` |
 
 Intel 音频固件 `sof-mtl.ri` 不收录，安装时由 `fetch-firmware.sh` 从 SOF 官方发行版下载并核对哈希。
 
@@ -34,3 +34,4 @@ Intel 音频固件 `sof-mtl.ri` 不收录，安装时由 `fetch-firmware.sh` 从
 | 项目 | 原因 | 当前用法 |
 |---|---|---|
 | [Gsheep0729/ThinkBook-16Plus-255H-Hackintosh](https://github.com/Gsheep0729/ThinkBook-16Plus-255H-Hackintosh) | 只借鉴了 USB4 NHI 排除的匹配规则，没有复制文件 | `tools/build_efi.py` 的 `exclude_usb4_nhi()` |
+| [Linux ivpu](https://github.com/torvalds/linux/tree/v6.18/drivers/accel/ivpu)（v6.18，GPL-2.0-only） | 目前只用到几个寄存器的偏移和含义，没有复制文件；开始移植上电流程时再收录 | `drivers/npu/T14pNPU.cpp` |

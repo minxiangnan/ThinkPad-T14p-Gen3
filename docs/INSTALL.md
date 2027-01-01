@@ -80,6 +80,31 @@ sudo pmset -a disablesleep 1 sleep 0 displaysleep 0 standby 0 hibernatemode 0
 
 加速版会放宽 SIP 并关闭 AMFI 检查。安装脚本还会禁止睡眠；卸载时不会改回，适配 S0ix 之前应保持这样。
 
+## 逐项启用可选功能
+
+前提：对应的基础硬件已经稳定。**一次只启用一项**，用至少一天没有问题再加下一项。这些功能都还没有在 T14p 上验证过。
+
+`--features` 会另外生成 `dist/EFI-test`，原来的三份 EFI 不变；出问题就换回原来的。已装好显卡加速时，加上 `--graphics`，测试版会以加速版为基础。例如启用麦克风：
+
+```bash
+python3 tools/build_efi.py --acpi t14p-dump/acpi --smbios --features mic
+```
+
+| 顺序 | 功能 | 作用 | 启动后要做的 |
+|---|---|---|---|
+| 1 | `usbmap` | 定制 USB 端口 | 构建前先在 T14p 上运行 `python3 tools/usbmap_macos.py` |
+| 2 | `mic` | 内置麦克风 | `sudo bash tools/mic_macos.sh install` |
+| 3 | `hwp` | 解除 CPU 频率限制 | 用 `sysctl debug.arlhwp.status` 查看；`sudo sysctl debug.arlhwp.enable=0` 可立即关闭 |
+| 4 | `sleep` | 睡眠与唤醒，必须同时用 `--graphics` | `sudo bash tools/sleep_macos.sh enable`，先测 1 到 2 分钟的短睡眠 |
+| 5 | `npu` | 只读探测，不提供 AI 加速 | `ioreg -l -w0 \| grep T14pNPU`，把结果发回来 |
+
+指纹和红外摄像头不需要改 EFI：
+
+- 指纹：见 [drivers/fingerprint](../drivers/fingerprint/README.md)。
+- 红外摄像头：运行 `tools/build_ircam.sh`，再运行 `dist/ircam/t14p-ircam info` 和 `dist/ircam/t14p-ircam capture ~/Desktop/ir`。画面可能拍到人脸，不要提交到仓库。
+
+这两个程序要在 T14p 上编译，需先安装命令行工具（`xcode-select --install`）。
+
 ## 回退
 
 关机并拔掉外置盘，在 BIOS 中恢复 Secure Boot，即回到原来的 Windows。

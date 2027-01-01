@@ -70,6 +70,7 @@ KEXTS = [
     ('T14p-kexts', 'ThinkBookHWPFix.kext', None, False, *TAHOE),
     ('T14p-kexts', 'S0ixStandby.kext', None, False, *TAHOE),
     ('T14p-kexts', 'DeepIdleInputWake.kext', None, False, *TAHOE),
+    ('T14p-kexts', 'T14pNPU.kext', None, False, *TAHOE),
 ]
 # 可选功能：名称 ->（要启用的驱动，附加启动参数）。启用后只输出到 dist/EFI-test，不改动另外三份 EFI，
 # 因此任何一项出问题，换回原来的 EFI 即可。
@@ -79,6 +80,7 @@ FEATURES = {
     # 睡眠：-s0ixd3 让没有驱动的设备断电；-s0ixnogpureset 由 XeGfx 自己恢复核显；-s0ixwifipm 让无线网卡睡眠；
     # 前三个与 ThinkBook 14 G7+ 相同。-s0ixpwrbtnwake 用于电源键唤醒，在 ThinkPad L13 Yoga Gen 4 上需要它。
     'sleep': (['S0ixStandby.kext', 'DeepIdleInputWake.kext'], ' -s0ixd3 -s0ixnogpureset -s0ixwifipm -s0ixpwrbtnwake'),
+    'npu': (['T14pNPU.kext'], ''),            # 只读探测 NPU 寄存器，用于后续移植，不提供 AI 加速
     'usbmap': (['T14pUSBMap.kext'], ''),      # 用实测端口表代替通用的 UTBDefault
 }
 SLEEP_ACPI = 'SSDT-SLEEP-T14P.aml'

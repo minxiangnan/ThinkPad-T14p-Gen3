@@ -15,15 +15,18 @@
 | 屏幕 | MNE507ZA2-3，3072×1920，120 Hz | 随图形栈处理 | 待测 |
 | Wi-Fi | Intel BE201 `8086:7740` | [BE201 专用驱动](https://github.com/wqhqq1/Airportitlwm-BE201) 1.4.4 | 待测；作者在 26.7.3 上使用 |
 | 蓝牙 | Intel BE201 `8087:0037` | 同一套驱动的蓝牙组件 | 待测；作者在 26.7.3 上使用 |
-| 有线 | I219-V `8086:57A1` | 自行编译的 IntelMausiEthernet 3.1.0 | 待测 |
+| 有线 | I219-V `8086:57A1` | 自行编译的 IntelMausiEthernet 3.1.0，含本型号专用补丁 | 待测 |
 | 声卡 | Realtek ALC257 `10EC:0257`，控制器 `8086:7728` | SimpleHDA 1.0.3 + `alcid=18` | 待测；同款芯片在 ThinkBook 的 26.7.3 上正常 |
 | 键盘 / 小红点 | PS/2，`LEN0071` / `LEN0321` | VoodooPS2 | 待测 |
 | 触控板 | `ELAN0676`，I2C0 `8086:7778` | DSDT 补丁 + VoodooI2C 轮询 | 待测 |
 | 电池 / 热键 | ThinkPad EC | SMCBatteryManager、ECEnabler；YogaSMC 已放入但默认关闭 | 待测 |
 | NVMe | UMIS RPJYJ1T24MML1AWQ `1CC4:6C14` | 原生 | 待测 |
-| USB | 两个 USB4 主机路由器 | USBToolBox 通用映射（已排除 USB4 主机路由器），之后定制 | 待测；USB4/雷电预期不可用 |
-| 睡眠 | S0ix | 第三阶段 | 未开始 |
-| 指纹 / 红外人脸 / NPU | `06CB:00F9` / `30C9:00EC` / `8086:7D1D` | 自研驱动，见[路线图](docs/ROADMAP.md) | 仅完成调研 |
+| USB | 两个 USB4 主机路由器 | USBToolBox 通用映射（已排除 USB4 主机路由器）；定制映射工具已写好 | 待测；USB4/雷电预期不可用 |
+| 睡眠 | S0ix | S0ixStandby + T14p 专用 ACPI 表 | 可选，默认关闭；待测 |
+| 内置麦克风 | 数字麦克风（PDM1） | ArlDmic，改用本机配置 | 可选，默认关闭；待测 |
+| 指纹 | `06CB:00F9` | 自研用户态程序，可用于 `sudo` | 离线测试通过，待测 |
+| 红外摄像头 | `30C9:00EC` | 自研诊断与采集工具 | 待测；人脸识别未开发 |
+| NPU | `8086:7D1D` | 只读探测驱动，见[路线图](docs/ROADMAP.md) | 还不能用于 AI 计算 |
 
 “完美”有硬边界：参考机型至今也没有解决 NPU 和 USB4；指纹和人脸最多用于 `sudo` 等场景，不能变成 Touch ID / Face ID；隔空类功能按需求不做。显卡加速驱动上游仍标为测试版，未经 T14p 长时间验证前不能当作稳定。本仓库会把这些如实列为限制。
 
@@ -64,7 +67,7 @@ T14p 的固件把 USB、触控板、声卡和网卡放在条件块里，后面�
 ## 文档
 
 - [硬件清单与支持状态](docs/HARDWARE.md)
-- [安装与回退](docs/INSTALL.md)
+- [安装与回退，逐项启用可选功能](docs/INSTALL.md)
 - [日志与排错](docs/DEBUG.md)
 - [路线图与验收标准](docs/ROADMAP.md)
 - [从参考仓库吸收了什么](docs/REFERENCES.md)

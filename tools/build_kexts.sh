@@ -1,5 +1,5 @@
 #!/bin/bash
-# 编译睡眠与 CPU 频率相关的内核扩展：S0ixStandby、DeepIdleInputWake、ThinkBookHWPFix。
+# 编译可选的内核扩展：S0ixStandby、DeepIdleInputWake（睡眠）、ThinkBookHWPFix（CPU 频率）、T14pNPU（NPU 只读探测）。
 #
 # 用法：tools/build_kexts.sh      在 macOS 上运行，只需要 Command Line Tools。
 # 源码与改动：见 third_party/README.md。
@@ -19,19 +19,42 @@ mkdir -p "$C/mausi" "$O" "$ROOT/third_party/prebuilt"
 # 把源码复制到缓存目录再编译，避免中间文件落进 third_party。
 W=$(mktemp -d "$O/work.XXXXXX")
 cp -R "$S0" "$W/s0"
-# 三个项目互不依赖，并行编译，各自写日志。
+# NPU 探测驱动是本仓库自己写的，只有一个源文件，直接在这里编译。
+build_npu() {
+  local N="$ROOT/drivers/npu" K="$W/npu/T14pNPU.kext" F
+  F=(-arch x86_64 -mmacosx-version-min=10.15 -O2 -mkernel -nostdinc -fno-builtin -fno-stack-protector -fno-common
+     -DKERNEL -DKERNEL_PRIVATE -DDRIVER_PRIVATE -DAPPLE -DNeXT -D__KERNEL__ -I"$SDK/Headers" -Wall -Werror -Wno-deprecated-declarations -Wno-inconsistent-missing-override)
+  mkdir -p "$K/Contents/MacOS"
+  cat > "$W/npu/info.c" <<'EOF'
+#include <mach/mach_types.h>
+extern kern_return_t _start(kmod_info_t *ki, void *d);
+extern kern_return_t _stop(kmod_info_t *ki, void *d);
+__attribute__((visibility("default"))) KMOD_EXPLICIT_DECL(io.github.t14p.NPU, "0.1.0", _start, _stop)
+__private_extern__ kmod_start_func_t *_realmain = 0;
+__private_extern__ kmod_stop_func_t *_antimain = 0;
+__private_extern__ int _kext_apple_cc = __APPLE_CC__;
+EOF
+  clang "${F[@]}" -std=gnu17 -c "$W/npu/info.c" -o "$W/npu/info.o" &&
+  clang++ "${F[@]}" -std=gnu++17 -fno-exceptions -fno-rtti -fapple-kext -c "$N/T14pNPU.cpp" -o "$W/npu/npu.o" &&
+  clang++ -arch x86_64 -mmacosx-version-min=10.15 -nostdlib -Xlinker -kext -Xlinker -export_dynamic \
+    "$W/npu/info.o" "$W/npu/npu.o" -L"$SDK/Library/x86_64" -lkmod -o "$K/Contents/MacOS/T14pNPU" &&
+  cp "$N/Info.plist" "$K/Contents/Info.plist" && plutil -lint -s "$K/Contents/Info.plist"
+}
+# 四个项目互不依赖，并行编译，各自写日志。
 make -C "$W/s0" SDK="$SDK" > "$O/s0ix.log" 2>&1 & p1=$!
 make -C "$W/s0/DeepIdleInputWake" SDK="$SDK" LILU="$LILU" MACKERNELSDK="$SDK" > "$O/wake.log" 2>&1 & p2=$!
 MAC_KERNEL_SDK="$SDK" LILU_DIR="$LILU/Lilu" OUT_DIR="$W/hwp" \
   bash "$ROOT/third_party/ThinkBook-14-G7-IAH/kexts/ThinkBookHWPFix/build.sh" > "$O/hwp.log" 2>&1 & p3=$!
+build_npu > "$O/npu.log" 2>&1 & p4=$!
 ok=1
 wait $p1 || { ok=0; tail -n 20 "$O/s0ix.log"; }
 wait $p2 || { ok=0; tail -n 20 "$O/wake.log"; }
 wait $p3 || { ok=0; tail -n 20 "$O/hwp.log"; }
+wait $p4 || { ok=0; tail -n 20 "$O/npu.log"; }
 [ $ok = 1 ]
 
 mkdir "$W/out"
-for n in S0ixStandby DeepIdleInputWake ThinkBookHWPFix; do
+for n in S0ixStandby DeepIdleInputWake ThinkBookHWPFix T14pNPU; do
   k=$(find "$W" -type d -name "$n.kext" -not -path "$W/out/*" | head -n 1)
   [ -n "$k" ] && [ -f "$k/Contents/MacOS/$n" ]
   ditto "$k" "$W/out/$n.kext"
