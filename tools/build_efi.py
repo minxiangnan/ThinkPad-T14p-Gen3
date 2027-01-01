@@ -5,9 +5,11 @@
     python3 tools/build_efi.py --acpi t14p-dump/acpi   # T14p 实测固件：转换 MADT，并核对 DSDT 补丁能否命中
     python3 tools/build_efi.py --smbios                # also generate a private SMBIOS identity
 
+    python3 tools/build_efi.py --features mic          # 另外生成 dist/EFI-test，启用可选功能（见 FEATURES）
+
 Output: dist/EFI. dist/ and .cache/ are git-ignored; an EFI built with --smbios must never be published.
 """
-import argparse, concurrent.futures, hashlib, io, json, os, platform, plistlib, secrets, shutil, subprocess, sys, urllib.request, uuid, zipfile
+import argparse, concurrent.futures, copy, hashlib, io, json, os, platform, plistlib, secrets, shutil, subprocess, sys, urllib.request, uuid, zipfile
 from pathlib import Path
 
 import dsdt_patches
@@ -17,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CACHE, DIST = ROOT / '.cache', ROOT / 'dist'
 SOURCES = json.loads((ROOT / 'tools/sources.json').read_text())
 MODEL = 'MacBookPro16,2'
+USBMAP = ROOT / 't14p-dump/usbmap.plist'   # 在 T14p 上实测生成，没有这个文件时只能用通用端口表
 # 显卡加速版（--graphics）额外使用的参数，取自 ThinkBook 14 G7+（同为 225H + 8086:7D51 + 3072x1920）在 26.7.3 上的可用配置。
 # 代价：XeGfx 是未经 Apple 签名的驱动，csr-active-config 0x0A43 放宽 SIP，amfi_get_out_of_my_way 关闭代码签名强制检查，
 # 系统防护会明显变弱。因此默认构建不启用，只有系统里已经装好 XeGfx 组件时才使用这一版。
@@ -62,7 +65,23 @@ KEXTS = [
     ('BE201-Tahoe', BE201 + 'BE201BluetoothFirmware-Tahoe.kext', 'BE201BluetoothFirmware.kext', True, *TAHOE),
     ('BE201-Tahoe', BE201 + 'BlueToolFixup-Tahoe.kext', 'BlueToolFixup.kext', True, *TAHOE),
     ('BE201-Tahoe', BE201 + 'AirportItlwm-Tahoe.kext', 'AirportItlwm.kext', True, *TAHOE),
+    # 以下是自行编译的可选驱动，默认关闭，由 --features 逐项启用，见 FEATURES。
+    ('ArlDmic', 'ArlDmic.kext', None, False, *TAHOE),
+    ('T14p-kexts', 'ThinkBookHWPFix.kext', None, False, *TAHOE),
+    ('T14p-kexts', 'S0ixStandby.kext', None, False, *TAHOE),
+    ('T14p-kexts', 'DeepIdleInputWake.kext', None, False, *TAHOE),
 ]
+# 可选功能：名称 ->（要启用的驱动，附加启动参数）。启用后只输出到 dist/EFI-test，不改动另外三份 EFI，
+# 因此任何一项出问题，换回原来的 EFI 即可。
+FEATURES = {
+    'mic': (['ArlDmic.kext'], ''),            # 内置麦克风；系统里还要运行 tools/mic_macos.sh
+    'hwp': (['ThinkBookHWPFix.kext'], ''),    # 解除 CPU 大核约 3.2 GHz 的限制
+    # 睡眠：-s0ixd3 让没有驱动的设备断电；-s0ixnogpureset 由 XeGfx 自己恢复核显；-s0ixwifipm 让无线网卡睡眠；
+    # 前三个与 ThinkBook 14 G7+ 相同。-s0ixpwrbtnwake 用于电源键唤醒，在 ThinkPad L13 Yoga Gen 4 上需要它。
+    'sleep': (['S0ixStandby.kext', 'DeepIdleInputWake.kext'], ' -s0ixd3 -s0ixnogpureset -s0ixwifipm -s0ixpwrbtnwake'),
+    'usbmap': (['T14pUSBMap.kext'], ''),      # 用实测端口表代替通用的 UTBDefault
+}
+SLEEP_ACPI = 'SSDT-SLEEP-T14P.aml'
 # Nested bundles to load, in order, before (-) or after (+) their parent.
 PLUGINS = {
     'VoodooPS2Controller.kext': ('+', ['VoodooInput', 'VoodooPS2Keyboard', 'VoodooPS2Mouse']),
@@ -172,6 +191,18 @@ def exclude_usb4_nhi(kexts):
     path.write_bytes(plistlib.dumps(info))
 
 
+def usb_map(dest):
+    """用 tools/usbmap_macos.py 在 T14p 上生成的端口表做成无代码驱动，供 USBToolBox 使用。"""
+    (dest / 'Contents').mkdir(parents=True)
+    plist = {
+        'CFBundleIdentifier': 'io.github.t14p.USBMap', 'CFBundleName': 'T14pUSBMap',
+        'CFBundleInfoDictionaryVersion': '6.0', 'CFBundlePackageType': 'KEXT', 'CFBundleSignature': '????',
+        'CFBundleShortVersionString': '1.0.0', 'CFBundleVersion': '1.0.0', 'OSBundleRequired': 'Root',
+        'OSBundleLibraries': {'com.dhinakg.USBToolBox.kext': '1.0.0'},
+        'IOKitPersonalities': plistlib.loads(USBMAP.read_bytes())}
+    (dest / 'Contents/Info.plist').write_bytes(plistlib.dumps(plist))
+
+
 def kext_entry(kexts, rel, enabled, lo, hi):
     info = plistlib.loads((kexts / rel / 'Contents/Info.plist').read_bytes())
     exe = info.get('CFBundleExecutable')
@@ -193,6 +224,9 @@ def install_kexts(kexts):
         add += nested + main if where == '-' else main + nested
         if name == 'UTBDefault.kext':
             exclude_usb4_nhi(kexts)
+            if USBMAP.is_file():
+                usb_map(kexts / 'T14pUSBMap.kext')
+                add.append(kext_entry(kexts, 'T14pUSBMap.kext', False, *TAHOE))
         if name == 'VoodooI2C.kext':
             i2c_matcher(kexts / 'T14pI2CArrowLakeH.kext')
             add.append(kext_entry(kexts, 'T14pI2CArrowLakeH.kext', enabled, lo, hi))
@@ -206,17 +240,19 @@ def find_madt(folder):
     sys.exit('no apic.dat in %s' % folder)
 
 
-def configure(sample, kext_add, madt_table, identity, mode='safe'):
+def configure(sample, kext_add, madt_table, identity, mode='safe', features=()):
     c = plistlib.loads(sample)
     for key in [k for k in c if k.startswith('#')]:
         del c[key]
     names = (['APIC-T14P.aml'] if madt_table else []) + ACPI
     c['ACPI']['Add'] = [{'Comment': '', 'Enabled': True, 'Path': n} for n in names]
+    # 睡眠表与 GPRW 改名补丁必须同时启用或同时关闭。
+    c['ACPI']['Add'].append({'Comment': '', 'Enabled': 'sleep' in features, 'Path': SLEEP_ACPI})
     drop = {'All': True, 'Enabled': True, 'OemTableId': b'\0' * 8, 'TableLength': 0}
     c['ACPI']['Delete'] = [dict(drop, Comment='Drop VT-d DMAR', TableSignature=b'DMAR')]
     if madt_table:
         c['ACPI']['Delete'].append(dict(drop, Comment='Drop x2APIC-only MADT, replaced by APIC-T14P', TableSignature=b'APIC'))
-    c['ACPI']['Patch'] = dsdt_patches.opencore()
+    c['ACPI']['Patch'] = dsdt_patches.opencore('sleep' in features)
     c['ACPI']['Quirks']['ResetLogoStatus'] = True
 
     c['Booter']['MmioWhitelist'] = []
@@ -228,7 +264,7 @@ def configure(sample, kext_add, madt_table, identity, mode='safe'):
     c['DeviceProperties'] = {'Add': {}, 'Delete': {}}
 
     k = c['Kernel']
-    k['Add'], k['Block'], k['Force'], k['Patch'] = kext_add, [], [], []
+    k['Add'], k['Block'], k['Force'], k['Patch'] = copy.deepcopy(kext_add), [], [], []
     # Ice Lake (MacBookPro16,2) CPUID: macOS has no Arrow Lake power-management tables.
     k['Emulate'].update(Cpuid1Data=bytes.fromhex('e5060700' + '00' * 12), Cpuid1Mask=bytes.fromhex('ffffffff' + '00' * 12),
                         DummyPowerManagement=False, MinKernel='', MaxKernel='')
@@ -267,6 +303,14 @@ def configure(sample, kext_add, madt_table, identity, mode='safe'):
         for entry in k['Add']:
             if entry['BundlePath'] == 'UEFIGraphicsFB.kext':
                 entry['Enabled'] = False
+    for name in features:
+        wanted, args = FEATURES[name]
+        nv['Add'][APPLE]['boot-args'] += args
+        for entry in k['Add']:
+            if entry['BundlePath'] in wanted:
+                entry['Enabled'] = True
+            elif name == 'usbmap' and entry['BundlePath'] == 'UTBDefault.kext':
+                entry['Enabled'] = False      # 两份端口表不能同时生效
     nv['Delete'].setdefault(APPLE, [])
     # 先删除再写入，保证每次启动用的都是配置里的值，而不是上次留在 NVRAM 里的旧值。
     for key in ('boot-args', 'csr-active-config', 'prev-lang:kbd', 'bluetoothExternalDongleFailed',
@@ -318,7 +362,17 @@ def main():
     ap.add_argument('--smbios', action='store_true', help='generate a private serial/MLB/UUID/ROM')
     ap.add_argument('--graphics', action='store_true',
                     help='另外生成 dist/EFI-setup（安装加速组件用）和 dist/EFI-graphics（加速版）；两者都会放宽 SIP 和 AMFI')
+    ap.add_argument('--features', default='', metavar='名称,名称',
+                    help='另外生成 dist/EFI-test，启用可选功能：%s。加了 --graphics 时以加速版为基础' % '、'.join(FEATURES))
     a = ap.parse_args()
+    features = [f for f in a.features.split(',') if f]
+    for f in features:
+        if f not in FEATURES:
+            ap.error('未知功能 %s，可选：%s' % (f, '、'.join(FEATURES)))
+    if 'sleep' in features and not (a.graphics and a.acpi):
+        ap.error('sleep 需要显卡加速驱动负责熄屏和恢复画面，还要核对固件，请同时使用 --graphics 和 --acpi')
+    if 'usbmap' in features and not USBMAP.is_file():
+        ap.error('还没有 %s，请先在 T14p 上运行 tools/usbmap_macos.py' % USBMAP.relative_to(ROOT))
 
     if a.acpi:
         table, note = madt.convert(find_madt(a.acpi))
@@ -328,7 +382,7 @@ def main():
     if a.acpi:
         # 先在内存里套用一遍补丁：固件与特征对不上时立刻停止，而不是等到启动失败才发现。
         try:
-            dsdt_patches.apply((a.acpi / 'dsdt.dat').read_bytes())
+            dsdt_patches.apply((a.acpi / 'dsdt.dat').read_bytes(), 'sleep' in features)
         except (OSError, ValueError) as e:
             sys.exit('DSDT patches: %s' % e)
         print('DSDT: all %d patches match' % len(dsdt_patches.PATCHES))
@@ -351,7 +405,7 @@ def main():
         else:
             extract(oc, 'X64/EFI/OC/Drivers/' + d, efi / 'OC/Drivers' / d)
     install_resources(efi / 'OC')
-    for t in ACPI:
+    for t in ACPI + [SLEEP_ACPI]:
         if (ROOT / 'acpi' / t).is_file():
             shutil.copyfile(ROOT / 'acpi' / t, acpi / t)
         elif t in SOURCES:
@@ -369,9 +423,9 @@ def main():
         sample = z.read('Docs/Sample.plist')
     kext_add = install_kexts(kexts)
 
-    def finish(folder, mode):
+    def finish(folder, mode, features=()):
         config = folder / 'OC/config.plist'
-        config.write_bytes(plistlib.dumps(configure(sample, kext_add, table, identity, mode), sort_keys=False))
+        config.write_bytes(plistlib.dumps(configure(sample, kext_add, table, identity, mode, features), sort_keys=False))
         check = run_tool(oc, 'ocvalidate', str(config))
         print((check.stdout + check.stderr).strip())
         if check.returncode:
@@ -387,6 +441,13 @@ def main():
         if a.graphics:
             shutil.copytree(efi, folder)
             finish(folder, mode)
+    test = DIST / 'EFI-test'
+    if test.exists():
+        shutil.rmtree(test)
+    if features:
+        shutil.copytree(efi, test)
+        finish(test, 'graphics' if a.graphics else 'safe', features)
+        print('EFI-test 启用的功能：' + '、'.join(features))
     if not a.smbios:
         print('SMBIOS identity is empty: rebuild with --smbios before booting macOS')
 

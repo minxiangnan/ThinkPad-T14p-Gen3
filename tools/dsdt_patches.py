@@ -63,10 +63,15 @@ PATCHES = [
     ('OSYS default -> Windows 2015', bytes.fromhex('700be803') + b'OSYS', bytes.fromhex('700bdf07') + b'OSYS', 3),
 ]
 
+# 只在启用睡眠时使用：把固件的 GPRW 方法改名，由 SSDT-SLEEP-T14P 里的同名方法接管。
+# 不用常见的 XPRW：本机固件里已经有同名对象，会冲突。
+# 结尾的 02 是方法标志（两个参数），只命中定义，不会命中各处的调用。
+SLEEP_PATCH = ('GPRW -> T4RW (sleep)', b'GPRW\x02', b'T4RW\x02', 1)
 
-def apply(dsdt):
+
+def apply(dsdt, sleep=False):
     """在内存中应用全部补丁并修正校验和，用于检查；实际启动时由 OpenCore 完成。"""
-    for note, find, replace, count in PATCHES:
+    for note, find, replace, count in PATCHES + ([SLEEP_PATCH] if sleep else []):
         if len(find) != len(replace):
             raise ValueError('%s: 替换前后长度不同' % note)
         if dsdt.count(find) != count:
@@ -78,8 +83,8 @@ def apply(dsdt):
     return bytes(out)
 
 
-def opencore():
-    """转换成 OpenCore ACPI -> Patch 的条目。"""
-    return [{'Base': '', 'BaseSkip': 0, 'Comment': note, 'Count': count, 'Enabled': True, 'Find': find, 'Limit': 0,
+def opencore(sleep=False):
+    """转换成 OpenCore ACPI -> Patch 的条目。睡眠补丁总是列出，但只在 sleep 为真时启用。"""
+    return [{'Base': '', 'BaseSkip': 0, 'Comment': note, 'Count': count, 'Enabled': sleep or note != SLEEP_PATCH[0], 'Find': find, 'Limit': 0,
              'Mask': b'', 'OemTableId': b'\0' * 8, 'Replace': replace, 'ReplaceMask': b'', 'Skip': 0,
-             'TableLength': 0, 'TableSignature': b'DSDT'} for note, find, replace, count in PATCHES]
+             'TableLength': 0, 'TableSignature': b'DSDT'} for note, find, replace, count in PATCHES + [SLEEP_PATCH]]

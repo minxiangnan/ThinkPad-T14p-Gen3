@@ -516,22 +516,23 @@ static int sysctlStatusHandler(struct sysctl_oid *oidp, void *arg1, int arg2, st
     return err;
 }
 
+// T14p 修改：去掉上游的 CTLFLAG_ANYBODY。这些开关会在所有核心上改写 MSR，只允许管理员修改，避免普通程序影响整机稳定。
 SYSCTL_NODE(_debug, OID_AUTO, arlhwp, CTLFLAG_RW | CTLFLAG_LOCKED, 0,
             "Arrow Lake-H XCPM HWP unit scaling fix");
 SYSCTL_PROC(_debug_arlhwp, OID_AUTO, enable,
-            CTLTYPE_INT | CTLFLAG_RW | CTLFLAG_ANYBODY,
+            CTLTYPE_INT | CTLFLAG_RW,
             nullptr, 0, sysctlEnableHandler, "I",
             "1 = scale XCPM HWP requests to native Arrow Lake units, 0 = stock XCPM");
 SYSCTL_PROC(_debug_arlhwp, OID_AUTO, desired_zero,
-            CTLTYPE_INT | CTLFLAG_RW | CTLFLAG_ANYBODY,
+            CTLTYPE_INT | CTLFLAG_RW,
             nullptr, 0, sysctlDesiredZeroHandler, "I",
             "0 = scale per-core XCPM desired to native units, 1 = hardware autonomous (Desired=0)");
 SYSCTL_PROC(_debug_arlhwp, OID_AUTO, per_core,
-            CTLTYPE_INT | CTLFLAG_RW | CTLFLAG_ANYBODY,
+            CTLTYPE_INT | CTLFLAG_RW,
             nullptr, 0, sysctlPerCoreHandler, "I",
             "1 = clear MSR 0x774 bit 42 Package_Control for per-core P/E/LP-E control, 0 = keep XCPM pkg bit");
 SYSCTL_PROC(_debug_arlhwp, OID_AUTO, epp_override,
-            CTLTYPE_INT | CTLFLAG_RW | CTLFLAG_ANYBODY,
+            CTLTYPE_INT | CTLFLAG_RW,
             nullptr, 0, sysctlEppOverrideHandler, "I",
             "-1 = preserve XCPM/CPUFriend EPP, 0..255 = live override EPP");
 SYSCTL_PROC(_debug_arlhwp, OID_AUTO, status,

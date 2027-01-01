@@ -15,6 +15,15 @@ class DsdtPatches(unittest.TestCase):
         for _, find, _, _ in dsdt_patches.PATCHES:
             self.assertNotIn(find, out)
 
+    def test_sleep_rename(self):
+        # 只改方法定义，29 处以上的调用保持原名，由 SSDT-SLEEP-T14P 的 GPRW 接管。
+        out = dsdt_patches.apply(DSDT, sleep=True)
+        self.assertEqual(out.count(b'T4RW'), 1)
+        self.assertEqual(out.count(b'GPRW'), DSDT.count(b'GPRW') - 1)
+        enabled = {p['Comment']: p['Enabled'] for p in dsdt_patches.opencore()}
+        self.assertFalse(enabled.pop(dsdt_patches.SLEEP_PATCH[0]))
+        self.assertTrue(all(enabled.values()))
+
     def test_changed_firmware_is_rejected(self):
         # 模拟 BIOS 升级后条件块长度变化：必须报错，不能静默跳过。
         with self.assertRaises(ValueError):

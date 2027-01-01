@@ -7,6 +7,7 @@
 
 #include "ArlDmicShared.h"
 #include "protocol.h"
+#include "nhlt_dmic.h"
 
 #include <IOKit/IOKitLib.h>
 #include <CoreFoundation/CoreFoundation.h>
@@ -230,7 +231,8 @@ static int normInt32(int32_t val) {
     return 31 - c;
 }
 
-static uint32_t buildDmicBlob(uint8_t *out) {
+// pdm：麦克风所在的 PDM 控制器。上游固定为 0；T14p 是 1，因此改为参数。
+static uint32_t buildDmicBlob(uint8_t *out, uint32_t pdm) {
     // 38.4 MHz XTAL / clkdiv=10 = 3.84 MHz PDM (高性能模式, OSR=80) / mcic=20 / mfir=4 = 48.000 kHz
     // 严格按 Intel alsa_dmic_process.c 定点算法与 ACE 1.5 (driver_version>=4) OUTCONTROL0 (BFTH=0, TH=3) 生成
     uint32_t o = 0;
@@ -257,11 +259,11 @@ static uint32_t buildDmicBlob(uint8_t *out) {
     appendU32(out, &o, 0);
     // channel_ctrl_mask=0x01 (FIFO0), clock_source=0 (38.4MHz XTAL)
     appendU32(out, &o, 0x00000001u);
-    // OUTCONTROL0 (ACE 1.5): BFTH=0, OF=2(S32), IPM=1, IPM_SOURCE_1=0(PDM0), IPM_SOURCE_MODE=1(stereo), TH=3
-    uint32_t outctl = (0u << 20) | (2u << 18) | (1u << 15) | (0u << 13) | (1u << 6) | 3u;
+    // OUTCONTROL0 (ACE 1.5): BFTH=0, OF=2(S32), IPM=1, IPM_SOURCE_1=pdm, IPM_SOURCE_MODE=1(stereo), TH=3
+    uint32_t outctl = (0u << 20) | (2u << 18) | (1u << 15) | (pdm << 13) | (1u << 6) | 3u;
     appendU32(out, &o, outctl);
-    // pdm_ctrl_mask: PDM0
-    appendU32(out, &o, 1u);
+    // pdm_ctrl_mask: 只启用麦克风所在的那一路
+    appendU32(out, &o, 1u << pdm);
     // pdm_ctrl_cfg[0]
     uint32_t cicCtrl = (1u << 15) | (1u << 14);
     uint32_t cicCfg  = ((uint32_t)(cicShift + 8) << 24) | ((mcic - 1u) << 8);
@@ -309,6 +311,50 @@ static uint32_t buildCopierPayloadRate(uint8_t *out, uint32_t nodeId, uint32_t s
 
 static uint32_t buildCopierPayload(uint8_t *out, uint32_t nodeId, uint32_t dmaBufSz, const uint8_t *cfgBlob, uint32_t cfgLen) {
     return buildCopierPayloadRate(out, nodeId, 48000, 384, dmaBufSz, cfgBlob, cfgLen);
+}
+
+// 读取系统中的 NHLT。AppleACPIPlatformExpert 在 IORegistry 里公开了全部 ACPI 表，不需要额外的内核接口。
+static CFDataRef copyNhlt(void) {
+    io_service_t svc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleACPIPlatformExpert"));
+    if (!svc) return NULL;
+    CFTypeRef tables = IORegistryEntryCreateCFProperty(svc, CFSTR("ACPI Tables"), kCFAllocatorDefault, 0);
+    IOObjectRelease(svc);
+    CFDataRef nhlt = NULL;
+    if (tables && CFGetTypeID(tables) == CFDictionaryGetTypeID()) {
+        CFTypeRef v = CFDictionaryGetValue((CFDictionaryRef)tables, CFSTR("NHLT"));
+        if (v && CFGetTypeID(v) == CFDataGetTypeID()) nhlt = (CFDataRef)CFRetain(v);
+    }
+    if (tables) CFRelease(tables);
+    return nhlt;
+}
+
+// 建立麦克风采集模块：先用本机厂商配置；DSP 拒绝时用同一路 PDM 的合成配置再试一次。
+// 读不到 NHLT 时默认 PDM1（T14p 的接法），不再默认 PDM0。
+static int initDmicCopier(void) {
+    uint8_t payload[ARL_DMIC_MAX_IPC_DATA];
+    const uint32_t primary = (1u << 30) | (0u << 24) | (0u << 16) | kModCopier, node = 11u << 8;
+    uint32_t pdm = 1;
+    int rc = -1;
+    CFDataRef nhlt = copyNhlt();
+    struct NhltDmic cfg;
+    // 224 字节足够容纳配置块之前的模块参数，防止异常大的表写出缓冲区。
+    if (nhlt && nhltFindDmic(CFDataGetBytePtr(nhlt), (uint32_t)CFDataGetLength(nhlt), &cfg) &&
+        cfg.len <= sizeof(payload) - 224) {
+        pdm = cfg.pdm;
+        uint32_t n = buildCopierPayload(payload, node, 384 * 4, cfg.blob, cfg.len);
+        rc = sendIpc4(primary, (kPplId << 16) | (n / 4), payload, n);
+        LOG("DMIC config from NHLT: pdm=%u len=%u result=%d", pdm, cfg.len, rc);
+    } else {
+        LOG("no usable DMIC config in NHLT, assuming pdm=%u", pdm);
+    }
+    if (nhlt) CFRelease(nhlt);
+    if (rc == 0) return 0;
+
+    uint8_t blob[1536];
+    uint32_t n = buildCopierPayload(payload, node, 384 * 4, blob, buildDmicBlob(blob, pdm));
+    rc = sendIpc4(primary, (kPplId << 16) | (n / 4), payload, n);
+    LOG("DMIC synthetic config: pdm=%u result=%d", pdm, rc);
+    return rc;
 }
 
 static void spkBridgeStop(void) {
@@ -389,15 +435,12 @@ static bool hardwareStart(void) {
     if (sendIpc4((17u << 24) | (kPplId << 16) | 64u, 0, NULL, 0) != 0) goto fail_pd;
 
     // 3. INIT DMIC COPIER (inst=0, node=0x0B00)
-    uint8_t dmicBlob[1536];
-    uint32_t dmicBlobLen = buildDmicBlob(dmicBlob);
-    uint8_t payload[2048];
-    uint32_t plen = buildCopierPayload(payload, (11u << 8) | 0u, 384 * 4, dmicBlob, dmicBlobLen);
-    if (sendIpc4((1u << 30) | (0u << 24) | (0u << 16) | kModCopier, (kPplId << 16) | (plen / 4), payload, plen) != 0) goto fail_pd;
+    if (initDmicCopier() != 0) goto fail_pd;
 
     // 4. INIT HOST CAPTURE COPIER (inst=1, node=0x0100 | (tag-1))
+    uint8_t payload[256];
     uint32_t gtwAttr = 0;
-    plen = buildCopierPayload(payload, (1u << 8) | (kCapStreamTag - 1u), 384 * 4, (const uint8_t *)&gtwAttr, 4);
+    uint32_t plen = buildCopierPayload(payload, (1u << 8) | (kCapStreamTag - 1u), 384 * 4, (const uint8_t *)&gtwAttr, 4);
     if (sendIpc4((1u << 30) | (0u << 24) | (1u << 16) | kModCopier, (kPplId << 16) | (plen / 4), payload, plen) != 0) goto fail_pd;
 
     // 5. BIND DMIC(0) -> HOST(1)
