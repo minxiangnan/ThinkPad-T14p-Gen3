@@ -62,7 +62,7 @@ sudo pmset -a disablesleep 1 sleep 0 displaysleep 0 standby 0 hibernatemode 0
 
 ## 安装显卡加速
 
-先用安全版完成路线图的阶段 1，确认能稳定使用，再做这一步。**这套组合还没有在 T14p 上验证过。**
+先用安全版完成路线图的阶段 1。**首次安装时跳过本节**。XeGfx 组合的参考记录到 26.7.3，脚本默认只允许 25G342。26.7.5 的辅助内核集合、显示插件和回退仍需验证，首装保留完整 SIP 和普通显示。
 
 1. 准备一个单独的 FAT32 U 盘，放入安全版 `dist/EFI`，并确认能用它启动。之后出问题就靠它。
 2. 生成三份 EFI。脚本会沿用上次的序列号：
@@ -78,7 +78,7 @@ sudo pmset -a disablesleep 1 sleep 0 displaysleep 0 standby 0 hibernatemode 0
    ```
 
    脚本会下载约 140 MB 的组件并核对哈希，中途失败会自动撤销。
-4. 关机，把 EFI 换成 `dist/EFI-graphics` 再启动。如果 180 秒内画面没有正常工作，系统会自动卸载组件并重启，这时换回安全版。
+4. 关机，把 EFI 换成 `dist/EFI-graphics` 再启动。看门狗进入用户态后才开始计时，约 180 秒内未观察到同一 WindowServer 的翻转计数持续增长，会尝试卸载组件，成功后重启。使用安全版回退。如果内核卡死或无法进入用户态，直接用备用 U 盘启动。卸载失败时用过渡版运行 `sudo bash tools/graphics_macos.sh uninstall`。
 
 加速版会放宽 SIP 并关闭 AMFI 检查。安装脚本还会禁止睡眠；卸载时不会改回，适配 S0ix 之前应保持这样。
 

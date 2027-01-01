@@ -10,7 +10,7 @@
 #   HONOR 包：ThinkBook 包没有附带的基础件，即 Vulkan 库、libdrm、着色器翻译器、air-opt、libLLVM、XeGfxAGDC、XeGfxIntelFB。
 #   HONOR 的 stride 守护进程只针对 3120 宽屏，T14p 每行 12288 字节已经对齐，不安装。
 # 风险：两套来源的组合没有在 T14p 上验证过；XeGfx 上游仍是测试版，曾有大量磁盘读取后死机的记录。
-# 保护：首次启动由看门狗检查，180 秒内画面没有正常工作就自动卸载并重启。
+# 保护：加速版进入用户态后由看门狗检查翻转；超时尝试卸载，成功才重启。内核卡死需手动回退。
 # 本脚本不改动 BootKernelExtensions.kc 和 SystemKernelExtensions.kc，也不直接删除系统目录里的文件：
 # 卸载时把组件移到 /Library/Application Support/T14pGraphics/removed-<时间>，确认不需要后由用户自行清理。
 set -euo pipefail
@@ -72,7 +72,7 @@ set_aside() {
   dest="$STATE/removed-$(date +%Y%m%d-%H%M%S)-$$"
   mkdir -p "$dest"
   local items=("$GPU/XeMTLDriver.bundle" "$GPU/xemtl" "$GPU/xemtl-allow.txt" "$GPU/.xemtl-no-pageoff" "$AUXKC"
-               "$STATE/armed" "$STATE/installed" "$STATE/wskick.sh" "$STATE/watchdog.sh")
+               "$STATE/armed" "$STATE/passed" "$STATE/installed" "$STATE/wskick.sh" "$STATE/watchdog.sh")
   for k in $KEXTS; do items+=("$EXT/$k.kext"); done
   for j in $JOBS; do items+=("$DAEMONS/$j.plist"); done
   # 单个文件移不动时继续处理其余文件（SIP 完整时系统会保护部分目录），最后统一报告，
@@ -100,7 +100,8 @@ do_install() {
   # 只要已有同名组件就停止，避免覆盖或在卸载时误动不是本脚本装的东西。
   local k f
   for k in $KEXTS; do [ ! -e "$EXT/$k.kext" ] || die "$EXT/$k.kext 已存在，不是本脚本安装的，请先自行处理"; done
-  for f in XeMTLDriver.bundle xemtl xemtl-allow.txt; do [ ! -e "$GPU/$f" ] || die "$GPU/$f 已存在，请先自行处理"; done
+  for f in XeMTLDriver.bundle xemtl xemtl-allow.txt .xemtl-no-pageoff; do [ ! -e "$GPU/$f" ] || die "$GPU/$f 已存在，请先自行处理"; done
+  for f in $JOBS; do [ ! -e "$DAEMONS/$f.plist" ] || die "$DAEMONS/$f.plist 已存在，请先自行处理"; done
 
   fetch "$TB_URL" "$TB_SHA" "$WORK/thinkbook.zip"
   fetch "$HN_URL" "$HN_SHA" "$WORK/honor.tgz"
@@ -143,6 +144,8 @@ do_install() {
   # 加速驱动就绪晚于 WindowServer 时，重启一次 WindowServer 让它用上加速。
   cat > "$STATE/wskick.sh" <<'EOF'
 #!/bin/bash
+# 安全版和过渡版不应触发 WindowServer 重启。只在显式启用 XeGfx 时等待驱动就绪。
+sysctl -n kern.bootargs | grep -e '-xedisp=1' >/dev/null || exit 0
 for _ in $(seq 90); do [ "$(sysctl -n debug.xegfxaccel_boot 2>/dev/null)" = 2 ] && break; sleep 1; done
 [ "$(sysctl -n debug.xegfxaccel_boot 2>/dev/null)" = 2 ] || exit 0
 sleep 2
@@ -157,21 +160,36 @@ S="/Library/Application Support/T14pGraphics"
 # 用安全版或过渡版启动时 XeGfx 本来就不工作，不能据此判定失败，留到加速版启动时再检查。
 sysctl -n kern.bootargs | grep -e '-xedisp=1' >/dev/null || exit 0
 log() { echo "$(date '+%F %T') $*" >> /var/log/t14p-graphics.log; }
-ok=0 last=
+ok=0 last= previous=0
 for _ in $(seq 60); do
   ws=$(pgrep -x WindowServer | head -n 1)
   flips=$(sysctl -n debug.xegfxaccel_iop_xe_flips 2>/dev/null || echo 0)
-  if [ "$(sysctl -n debug.xegfxaccel_boot 2>/dev/null)" = 2 ] && [ -n "$ws" ] && [ "$flips" -gt 0 ]; then
-    if [ "$ws" = "$last" ]; then ok=$((ok + 1)); else ok=1 last=$ws; fi
-    if [ $ok -ge 3 ]; then mv "$S/armed" "$S/passed"; log "正常：翻转 $flips 次"; exit 0; fi
+  # 第一次读到正数只建立基线；累计值卡在同一个正数时也可能是冻结画面。
+  if [ "$(sysctl -n debug.xegfxaccel_boot 2>/dev/null)" = 2 ] && [ -n "$ws" ] && [ "$flips" -gt 0 ] 2>/dev/null; then
+    if [ "$ws" = "$last" ] && [ "$flips" -gt "$previous" ]; then
+      ok=$((ok + 1))
+    else
+      ok=1
+    fi
+    last=$ws previous=$flips
+    if [ "$ok" -ge 3 ]; then
+      mv "$S/armed" "$S/passed" || exit 1
+      log "同一 WindowServer 连续两次翻转计数增长，当前 $flips 次"
+      exit 0
+    fi
   else
     ok=0 last=
   fi
   sleep 3
 done
-log '180 秒内画面未正常工作，自动卸载并重启'
-bash "$S/graphics_macos.sh" uninstall >> /var/log/t14p-graphics.log 2>&1
-shutdown -r now
+log '约 180 秒内未检测到持续翻转，尝试卸载'
+if bash "$S/graphics_macos.sh" uninstall >> /var/log/t14p-graphics.log 2>&1; then
+  shutdown -r now
+else
+  # 失败时保留现场，避免重新进入同一套不完整的驱动。
+  log '自动卸载失败，请用过渡版 EFI 启动并手动卸载'
+  exit 1
+fi
 EOF
   write_job io.github.t14p.graphics-wskick wskick.sh
   write_job io.github.t14p.graphics-watchdog watchdog.sh
@@ -188,7 +206,7 @@ EOF
   fi
   touch "$STATE/armed" "$STATE/installed"
   trap - EXIT
-  echo '安装完成。请关机，换成加速版 EFI（dist/EFI-graphics）启动；180 秒内画面不正常会自动卸载并重启。'
+  echo '安装完成。请关机，换成加速版 EFI（dist/EFI-graphics）启动。进入用户态后检查约 180 秒，超时尝试卸载，成功才重启。'
   echo '自动卸载后或无法启动时，换回安全版 EFI。手动卸载：用过渡版启动，再运行 sudo bash tools/graphics_macos.sh uninstall'
 }
 
