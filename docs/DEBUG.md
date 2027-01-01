@@ -34,11 +34,12 @@ sudo bash tools/collect_macos.sh
 - 按空格显示隐藏工具：Shell、重置 NVRAM、切换 SIP。
 - 资源缺失时会自动退回文字菜单，不影响启动。
 
-## 两个版本的 EFI
+## 三个版本的 EFI
 
 | 版本 | 生成方式 | 用途 |
 |---|---|---|
 | 安全版 `dist/EFI` | 默认 | 无显卡加速，SIP 完整。首次安装和排错用它，并长期保留 |
-| 加速版 `dist/EFI-graphics` | 加 `--graphics` | 需要系统里已装好 XeGfx 组件；会放宽 SIP 并关闭 AMFI 检查，系统防护变弱 |
+| 过渡版 `dist/EFI-setup` | 加 `--graphics` | 只在安装、卸载加速组件时用。仍是普通画面，但放宽 SIP 并关闭 AMFI 检查 |
+| 加速版 `dist/EFI-graphics` | 加 `--graphics` | 组件装好后使用。同样放宽 SIP、关闭 AMFI 检查，系统防护变弱 |
 
-**现在不要用加速版启动**：系统组件还没有配套好。
+**不要直接用加速版启动**：它关闭了普通画面驱动，组件装好之前可能黑屏。步骤见[安装显卡加速](INSTALL.md#安装显卡加速)。

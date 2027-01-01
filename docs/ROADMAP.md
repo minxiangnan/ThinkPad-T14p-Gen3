@@ -36,17 +36,16 @@
 重点阶段。T14p 与 ThinkBook 14 G7+ 同为 225H、`8086:7D51`、3072×1920，每行 12288 字节正好按 256 对齐，不会遇到 HONOR 3120 宽屏的行距问题。
 
 - [x] 加速版 EFI 配置（`build_efi.py --graphics` 生成 `dist/EFI-graphics`）
-- [ ] 系统组件：ThinkBook v2026.12.29 的包只含更新件，缺 `XeMTLDriver.bundle` 等基础件；需核对 HONOR v1.1.0 的完整包并与之配套
+- [x] 系统组件：内核驱动和显示插件取自 ThinkBook v2026.12.29，缺少的基础件取自 HONOR v1.1.0；`tools/graphics_macos.sh` 负责安装、自动回滚和卸载，已在空目录中离线测试
 - [ ] 阶段 1 稳定后，用加速版替换 UEFIGraphicsFB
 - [ ] 上游未解决的问题：长时间大量磁盘读取后可能死机（I-116），必须专项压测
-- [ ] 先部署自动回滚看门狗，再换图形组件
 - [ ] 60 Hz 桌面合成 → 120 Hz → 亮度 → 外接显示
 - 代价：该驱动栈需要放宽 AMFI 和 SIP。基础 EFI 保持 SIP 完整，图形配置届时单独提供
 
 ## 阶段 4：性能与睡眠
 
 - [ ] HWP 满频（参考 HONOR 的 `CpuTopologyRebuild` 发现）
-- [ ] S0ix 合盖睡眠与唤醒
+- [ ] S0ix 合盖睡眠与唤醒：ThinkBook 靠 `SSDT-DEEPIDLE`、唤醒相关的 SSDT、`S0ixStandby`、`ThinkBookECWake` 和加速驱动配合实现。其中 EC 部分与机型绑定，T14p 要按自己的 DSDT 重写
 - [ ] 内置麦克风（ArlDmic，Tahoe 专用）、视频硬解
 
 ## 阶段 5：自研驱动
@@ -65,4 +64,6 @@
 
 ## 预期做不到
 
-USB4 / 雷电、“嘿 Siri”，以及上表列出的 Touch ID、Face ID 和 Core ML 集成。隔空类功能按机主要求不做。
+“嘿 Siri”，以及上表列出的 Touch ID、Face ID 和 Core ML 集成。隔空类功能按机主要求不做。
+
+USB4 / 雷电隧道目前没有可用方案，但不放弃，状态见[硬件清单](HARDWARE.md)。

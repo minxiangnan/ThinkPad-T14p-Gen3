@@ -58,6 +58,28 @@ Apple 目前最新是 26.7.5，但无线、蓝牙和显卡驱动的作者都只�
 sudo pmset -a disablesleep 1 sleep 0 displaysleep 0 standby 0 hibernatemode 0
 ```
 
+## 安装显卡加速
+
+先用安全版完成路线图的阶段 1，确认能稳定使用，再做这一步。**这套组合还没有在 T14p 上验证过。**
+
+1. 准备一个单独的 FAT32 U 盘，放入安全版 `dist/EFI`，并确认能用它启动。之后出问题就靠它。
+2. 生成三份 EFI。脚本会沿用上次的序列号：
+
+   ```bash
+   python3 tools/build_efi.py --acpi t14p-dump/acpi --smbios --graphics
+   ```
+
+3. 把外置盘上的 EFI 换成 `dist/EFI-setup`（放到分区后文件夹名必须是 `EFI`），启动后在 T14p 上运行：
+
+   ```bash
+   sudo bash tools/graphics_macos.sh install
+   ```
+
+   脚本会下载约 140 MB 的组件并核对哈希，中途失败会自动撤销。
+4. 关机，把 EFI 换成 `dist/EFI-graphics` 再启动。如果 180 秒内画面没有正常工作，系统会自动卸载组件并重启，这时换回安全版。
+
+加速版会放宽 SIP 并关闭 AMFI 检查。安装脚本还会禁止睡眠；卸载时不会改回，适配 S0ix 之前应保持这样。
+
 ## 回退
 
 关机并拔掉外置盘，在 BIOS 中恢复 Secure Boot，即回到原来的 Windows。

@@ -11,7 +11,7 @@
 |---|---|---|---|
 | 引导 | BIOS R2WET44W (1.26) | OpenCore 1.0.9 DEBUG（最新版），图形菜单，日志自动写入 EFI 分区，`MacBookPro16,2` | 待首次启动 |
 | CPU | 225H，4P + 8E + 2LP-E，无超线程 | MADT 转换 + Ice Lake CPUID 仿冒 | 待测 |
-| 核显 | Arc 130T `8086:7D51` | 安全版 UEFIGraphicsFB（无加速）；加速版 EFI 已备好配置，系统组件待第一次启动后安装 | 待测；同款核显已在 ThinkBook 上加速成功 |
+| 核显 | Arc 130T `8086:7D51` | 安全版 UEFIGraphicsFB（无加速）；加速版 EFI 和组件安装脚本已备好，待系统稳定后[安装](docs/INSTALL.md#安装显卡加速) | 待测；同款核显已在 ThinkBook 上加速成功 |
 | 屏幕 | MNE507ZA2-3，3072×1920，120 Hz | 随图形栈处理 | 待测 |
 | Wi-Fi | Intel BE201 `8086:7740` | [BE201 专用驱动](https://github.com/wqhqq1/Airportitlwm-BE201) 1.4.4 | 待测；作者在 26.7.3 上使用 |
 | 蓝牙 | Intel BE201 `8087:0037` | 同一套驱动的蓝牙组件 | 待测；作者在 26.7.3 上使用 |

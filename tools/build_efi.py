@@ -20,7 +20,9 @@ MODEL = 'MacBookPro16,2'
 # 显卡加速版（--graphics）额外使用的参数，取自 ThinkBook 14 G7+（同为 225H + 8086:7D51 + 3072x1920）在 26.7.3 上的可用配置。
 # 代价：XeGfx 是未经 Apple 签名的驱动，csr-active-config 0x0A43 放宽 SIP，amfi_get_out_of_my_way 关闭代码签名强制检查，
 # 系统防护会明显变弱。因此默认构建不启用，只有系统里已经装好 XeGfx 组件时才使用这一版。
-GRAPHICS_ARGS = ' xegfx.irqoff_check=0 -xedisp=1 xegfx.nvram_trace=0 amfi_get_out_of_my_way=0x1 ipc_control_port_options=0'
+# SETUP_ARGS 单独列出：安装用的过渡版只放宽防护、不启用 XeGfx，这样组件装好之前仍有普通画面。
+SETUP_ARGS = ' amfi_get_out_of_my_way=0x1 ipc_control_port_options=0'
+GRAPHICS_ARGS = SETUP_ARGS + ' xegfx.irqoff_check=0 -xedisp=1 xegfx.nvram_trace=0'
 GRAPHICS_CSR = bytes.fromhex('430a0000')
 APPLE = '7C436110-AB2A-4BBB-A880-FE41995C9F82'
 # alcid=18：ALC257 的声卡布局，同为 225H + ALC257 的 ThinkBook 14 G7+ 在 26.7.3 上用它配合 SimpleHDA 正常发声。
@@ -204,7 +206,7 @@ def find_madt(folder):
     sys.exit('no apic.dat in %s' % folder)
 
 
-def configure(sample, kext_add, madt_table, identity, graphics=False):
+def configure(sample, kext_add, madt_table, identity, mode='safe'):
     c = plistlib.loads(sample)
     for key in [k for k in c if k.startswith('#')]:
         del c[key]
@@ -255,9 +257,11 @@ def configure(sample, kext_add, madt_table, identity, graphics=False):
     nv['Add'][APPLE].update({
         'boot-args': BOOT_ARGS, 'csr-active-config': bytes(4), 'prev-lang:kbd': b'zh-Hans:252',
         'bluetoothExternalDongleFailed': bytes(1), 'bluetoothInternalControllerInfo': bytes(14)})
-    if graphics:
-        nv['Add'][APPLE]['boot-args'] += GRAPHICS_ARGS
+    # mode：safe = 安全版；setup = 安装或卸载加速组件时用的过渡版；graphics = 加速版。
+    if mode != 'safe':
+        nv['Add'][APPLE]['boot-args'] += GRAPHICS_ARGS if mode == 'graphics' else SETUP_ARGS
         nv['Add'][APPLE]['csr-active-config'] = GRAPHICS_CSR
+    if mode == 'graphics':
         nv['Add'][APPLE]['xegfx-disp-bootarm'] = bytes(4)
         # XeGfx 自己接管屏幕；无加速的 UEFIGraphicsFB 必须让位，否则两者会抢同一个显示输出。
         for entry in k['Add']:
@@ -296,12 +300,24 @@ def make_identity(oc):
     return {'SystemSerialNumber': serial, 'MLB': mlb, 'SystemUUID': str(uuid.uuid4()).upper(), 'ROM': secrets.token_bytes(6)}
 
 
+def saved_identity(config):
+    # 读取旧配置中的身份；文件不存在、损坏、机型不同或字段不全时返回 None，改为生成新的。
+    keys = ('SystemSerialNumber', 'MLB', 'SystemUUID', 'ROM')
+    try:
+        generic = plistlib.loads(config.read_bytes())['PlatformInfo']['Generic']
+    except (OSError, KeyError, ValueError, plistlib.InvalidFileException):
+        return None
+    if generic.get('SystemProductName') != MODEL or not all(generic.get(k) for k in keys):
+        return None
+    return {k: generic[k] for k in keys}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--acpi', type=Path, help='folder with the T14p ACPI dump (apic.dat)')
     ap.add_argument('--smbios', action='store_true', help='generate a private serial/MLB/UUID/ROM')
     ap.add_argument('--graphics', action='store_true',
-                    help='另外生成 dist/EFI-graphics：显卡加速版，会放宽 SIP 和 AMFI，需先在系统里安装 XeGfx 组件')
+                    help='另外生成 dist/EFI-setup（安装加速组件用）和 dist/EFI-graphics（加速版）；两者都会放宽 SIP 和 AMFI')
     a = ap.parse_args()
 
     if a.acpi:
@@ -319,6 +335,9 @@ def main():
 
     oc = fetch('OpenCore')
     efi = DIST / 'EFI'
+    # 重新构建时沿用上一次生成的序列号等身份，避免同一台电脑每次换 EFI 都变成“另一台 Mac”。
+    # 想换新身份时，先删除 dist/EFI 再构建。
+    previous = saved_identity(efi / 'OC/config.plist') if a.smbios else None
     if efi.exists():
         shutil.rmtree(efi)
     acpi, kexts = efi / 'OC/ACPI', efi / 'OC/Kexts'
@@ -344,28 +363,30 @@ def main():
 
     identity = {'SystemSerialNumber': '', 'MLB': '', 'SystemUUID': '', 'ROM': bytes(6)}
     if a.smbios:
-        identity = make_identity(oc)
+        identity = previous or make_identity(oc)
+        print('SMBIOS: %s' % ('reusing the identity from the previous build' if previous else 'new identity generated'))
     with zipfile.ZipFile(io.BytesIO(oc)) as z:
         sample = z.read('Docs/Sample.plist')
     kext_add = install_kexts(kexts)
 
-    def finish(folder, graphics):
+    def finish(folder, mode):
         config = folder / 'OC/config.plist'
-        config.write_bytes(plistlib.dumps(configure(sample, kext_add, table, identity, graphics), sort_keys=False))
+        config.write_bytes(plistlib.dumps(configure(sample, kext_add, table, identity, mode), sort_keys=False))
         check = run_tool(oc, 'ocvalidate', str(config))
         print((check.stdout + check.stderr).strip())
         if check.returncode:
             sys.exit('ocvalidate reported problems')
         print('built', folder)
 
-    finish(efi, False)
-    accelerated = DIST / 'EFI-graphics'
-    if accelerated.exists():
-        shutil.rmtree(accelerated)
-    if a.graphics:
-        # 两个版本共用同一组身份和驱动，只有 config.plist 不同；安全版始终保留作退路。
-        shutil.copytree(efi, accelerated)
-        finish(accelerated, True)
+    finish(efi, 'safe')
+    # 三个版本共用同一组身份和驱动，只有 config.plist 不同；安全版始终保留作退路。
+    for name, mode in (('EFI-setup', 'setup'), ('EFI-graphics', 'graphics')):
+        folder = DIST / name
+        if folder.exists():
+            shutil.rmtree(folder)
+        if a.graphics:
+            shutil.copytree(efi, folder)
+            finish(folder, mode)
     if not a.smbios:
         print('SMBIOS identity is empty: rebuild with --smbios before booting macOS')
 

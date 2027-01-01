@@ -22,3 +22,12 @@
 - 它的 EC 唤醒和电池补丁针对 IdeaPad 系的 `VPC2004`；ThinkPad 用 `LEN0268` 一类接口。
 
 还参考了 [Fromnowon/ThinkBook-14-G7-IAH-Hackintosh](https://github.com/Fromnowon/ThinkBook-14-G7-IAH-Hackintosh) 和 [samwu07/xegfx-thinkbook14plus-mtl](https://github.com/samwu07/xegfx-thinkbook14plus-mtl)。感谢以上作者及 acidanthera、VoodooI2C、OpenIntelWireless、USBToolBox 等项目。
+
+## 显卡加速组件（安装时下载，不收录）
+
+`tools/graphics_macos.sh` 固定以下版本并核对 SHA-256，未做修改：
+
+| 来源 | 版本 | 使用的部分 | SHA-256 |
+|---|---|---|---|
+| [ThinkBook 14 G7+ IAH](https://github.com/SorasakiHinaHusband/ThinkBook-14-G7-IAH-225H-Hackintosh/releases/tag/v2026.12.29) | v2026.12.29 | XeGfx、XeGfxAccel、XeGfxDisplay、XeMTLDriver 主体 | `6d78e0b041a89655805a93e48130d5cc0333aacabbd253b937fec7dca0f20ffc` |
+| [HONOR MagicBook Art 14](https://github.com/change-48/HONOR-MagicBook-Art-14-2025-Hackintosh/releases/tag/v1.1.0) | v1.1.0 | Vulkan 库、libdrm、着色器翻译器与缓存、XeGfxAGDC、XeGfxIntelFB | `2396bd8fdbc3a7daa8a52e2592aa0e1b097e6eeab9ad008acd0e5eb477f1dc05` |
