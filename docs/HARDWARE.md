@@ -9,7 +9,7 @@
 | 硬件 | ID | 方案 | 状态 |
 |---|---|---|---|
 | UEFI 引导 | R2WET44W 1.26 | OpenCore 1.0.9 DEBUG、OpenCanopy | 虚拟 USB 盘已验证菜单可见及恢复项选择；T14p 实机首启待测 |
-| CPU 225H | | MADT 转换、CPUID 仿冒 | BIOS 1.26 的 14 组 APIC ID 与处理器 UID 对应关系已离线核对，待 Tahoe 启动验证；满频驱动为可选（`hwp`） |
+| CPU 225H | | MADT 转换、CPUID 仿冒 | BIOS 1.26 的 14 组 APIC ID 与处理器 UID 对应关系已离线核对，待 Tahoe 实测。CPU 传感器（`sensors`）和满频（`hwp`）分别可选 |
 | 核显 Arc 130T | `8086:7D51` | 安全版无加速；加速用 XeGfx | 首装用 UEFIGraphicsFB。加速版看门狗检查持续翻转，26.7.5 的加速兼容性与回退待实测 |
 | 屏幕 3072×1920 120 Hz | `LEN41E2` | 随核显；亮度用 PNLF 表 | 待加速后验证 |
 | NVMe | `1CC4:6C14` | 系统自带 | 已准备 |

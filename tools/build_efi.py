@@ -45,7 +45,9 @@ BE201 = 'BE201-Tahoe-Drivers-20261116/'
 KEXTS = [
     ('Lilu', 'Lilu.kext', None, True, '', ''),
     ('VirtualSMC', 'Kexts/VirtualSMC.kext', None, True, '', ''),
-    ('VirtualSMC', 'Kexts/SMCProcessor.kext', None, True, '', ''),
+    # SMCProcessor 只提供 CPU 传感器。25G450 单核虚拟测试的一次崩溃栈经过该插件，
+    # 尚不能确定实机是否受影响，首次安装避免额外的 MSR 轮询，进桌面后独立验证。
+    ('VirtualSMC', 'Kexts/SMCProcessor.kext', None, False, *TAHOE),
     ('VirtualSMC', 'Kexts/SMCBatteryManager.kext', None, True, '', ''),
     ('ECEnabler', 'ECEnabler.kext', None, True, '', ''),
     ('RestrictEvents', 'RestrictEvents.kext', None, True, '', ''),
@@ -78,6 +80,7 @@ KEXTS = [
 # 可选功能：名称 ->（要启用的驱动，附加启动参数）。启用后只输出到 dist/EFI-test，不改动另外三份 EFI，
 # 因此任何一项出问题，换回原来的 EFI 即可。
 FEATURES = {
+    'sensors': (['SMCProcessor.kext'], ''),  # CPU 传感器读数，独立于电池和 HWP 倍频控制
     'mic': (['ArlDmic.kext'], ''),            # 内置麦克风；系统里还要运行 tools/mic_macos.sh
     'hwp': (['ThinkBookHWPFix.kext'], ''),    # 解除 CPU 大核约 3.2 GHz 的限制
     # 睡眠：-s0ixd3 让没有驱动的设备断电；-s0ixnogpureset 由 XeGfx 自己恢复核显；-s0ixwifipm 让无线网卡睡眠；

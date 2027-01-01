@@ -127,6 +127,7 @@ python3 tools/build_efi.py --acpi t14p-dump/acpi --smbios --features mic
 | 3 | `hwp` | 解除 CPU 频率限制 | 用 `sysctl debug.arlhwp.status` 查看；`sudo sysctl debug.arlhwp.enable=0` 可立即关闭 |
 | 4 | `sleep` | 睡眠与唤醒，必须同时用 `--graphics` | `sudo bash tools/sleep_macos.sh enable`，先测 1 到 2 分钟的短睡眠 |
 | 5 | `npu` | 只读探测，不提供 AI 加速 | `ioreg -l -w0 \| grep T14pNPU`，把结果发回来 |
+| 6 | `sensors` | SMCProcessor 的 CPU 传感器 | 单独检查温度读数和持续编译，记录是否出现内核异常 |
 
 指纹和红外摄像头不需要改 EFI：
 
