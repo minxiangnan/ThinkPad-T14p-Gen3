@@ -8,7 +8,7 @@ EFI 使用 OpenCore 1.0.9 DEBUG 版，调试和日志默认全部打开。
 |---|---|---|
 | `opencore-日期.txt` | 外置盘 EFI 分区根目录 | 每次启动一份：补丁和驱动是否应用、交接给 macOS 之前的全过程 |
 | `panic-日期.txt` | 同上 | 内核崩溃后，下一次启动 OpenCore 时写入 |
-| `EFI/OC/SysReport` | 同上 | 首次启动时写入的固件、PCI、声卡信息 |
+| `SysReport/` | 启动分区根目录，与 `EFI/` 同级 | 固件、PCI、声卡信息 |
 | 屏幕滚动文字 | 屏幕 | `-v` 详细模式；崩溃时停在现场，便于拍照 |
 
 `opencore-*.txt` 只覆盖到进入 macOS 之前。之后的内核日志用下面的脚本收集。
@@ -30,8 +30,8 @@ sudo bash tools/collect_macos.sh
 
 ## 图形菜单
 
-- 菜单使用 OpenCanopy，支持鼠标和键盘。10 秒后自动进入默认项，按 `Ctrl+Enter` 把当前项设为默认。
-- 按空格显示隐藏工具：Shell、重置 NVRAM、切换 SIP。
+- 安全版显示恢复镜像和工具，等待手动选择。用方向键选安装项，按回车。过渡版和加速版保留 10 秒倒计时，空格可显示辅助项。
+- 看到 `Already started` 时检查 `EFI/BOOT/.contentVisibility`。它应为 8 字节的 `Disabled`，复制时漏掉隐藏文件会让 OpenCore 菜单列出自身。
 - 资源缺失时会自动退回文字菜单，不影响启动。
 
 ## 三个版本的 EFI

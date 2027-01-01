@@ -285,12 +285,15 @@ def configure(sample, kext_add, madt_table, identity, mode='safe', features=()):
     m['BlessOverride'], m['Entries'], m['Tools'] = [], [], [
         {'Arguments': '', 'Auxiliary': True, 'Comment': '', 'Enabled': True, 'Flavour': 'OpenShell:UEFIShell:Shell',
          'FullNvramAccess': False, 'Name': 'OpenShell', 'Path': 'OpenShell.efi', 'RealPath': False, 'TextMode': False}]
+    # 首装盘和 Windows 可能同时存在。安全版直接显示恢复镜像，等待用户选定安装阶段，
+    # 避免倒计时后误进 Windows。已安装系统的过渡、加速版继续使用原有菜单行为。
     m['Boot'].update(HibernateMode='None', PickerMode='External', PickerVariant='Acidanthera\\GoldenGate', PickerAttributes=17,
-                     PollAppleHotKeys=True, ShowPicker=True, Timeout=10, HideAuxiliary=True)
+                     PollAppleHotKeys=True, ShowPicker=True, Timeout=0 if mode == 'safe' else 10,
+                     HideAuxiliary=mode != 'safe')
     # PickerAttributes 17 = 1（使用卷自带图标）+ 16（允许鼠标指针）。
     # 日志：Target 67 = 1（启用）+ 2（屏幕）+ 64（写入 EFI 分区根目录的 opencore-日期.txt）。
     # DisplayLevel 0x80000042 = 错误 + 警告 + 一般信息；更细的级别会明显拖慢启动。
-    # ApplePanic 把内核崩溃写成 panic-日期.txt；SysReport 首次启动时把本机固件信息写到 EFI/OC/SysReport。
+    # ApplePanic 把内核崩溃写成 panic-日期.txt；SysReport 将固件信息写到启动分区根目录的 SysReport。
     m['Debug'].update(AppleDebug=True, ApplePanic=True, DisableWatchDog=True, DisplayLevel=0x80000042,
                       SysReport=True, Target=67)
     m['Security'].update(AllowSetDefault=True, BlacklistAppleUpdate=True, DmgLoading='Signed', ExposeSensitiveData=6,
@@ -342,6 +345,8 @@ def verify_files(efi):
     """补充 ocvalidate 的配置检查。也可用于核对复制到 FAT32 后的实际文件。"""
     oc = efi / 'OC'
     config = plistlib.loads((oc / 'config.plist').read_bytes())
+    if (efi / 'BOOT/.contentVisibility').read_bytes() != b'Disabled':
+        raise ValueError('EFI/BOOT/.contentVisibility 异常，菜单可能再次启动 OpenCore 自身')
     # UEFI 从可移动介质的缺省入口加载，再由 OpenCore 按配置寻找驱动与工具。
     paths = [efi / 'BOOT/BOOTx64.efi', oc / 'OpenCore.efi']
     for group, section in [('UEFI', 'Drivers'), ('Misc', 'Tools')]:
@@ -514,6 +519,9 @@ def build(stage, a, table, previous, features):
     acpi, kexts = efi / 'OC/ACPI', efi / 'OC/Kexts'
     acpi.mkdir(parents=True)
     extract(oc, 'X64/EFI/BOOT/BOOTx64.efi', efi / 'BOOT/BOOTx64.efi')
+    # 仅对 OpenCore 菜单隐藏自身的回退入口，UEFI 仍能按标准路径启动。
+    # 放在 BOOT 目录而非分区根目录，否则同盘的 com.apple.recovery.boot 也会被隐藏。
+    (efi / 'BOOT/.contentVisibility').write_bytes(b'Disabled')
     extract(oc, 'X64/EFI/OC/OpenCore.efi', efi / 'OC/OpenCore.efi')
     extract(oc, 'X64/EFI/OC/Tools/OpenShell.efi', efi / 'OC/Tools/OpenShell.efi')
     for d in DRIVERS:

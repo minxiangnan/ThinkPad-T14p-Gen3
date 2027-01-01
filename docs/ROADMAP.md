@@ -13,6 +13,8 @@
 
 ## 阶段 1：能启动、能安装（现在）
 
+2027-01-01 在 QEMU/OVMF 的虚拟 USB 盘复现过自动选择 `BOOTx64.efi` 导致 `Already started`。调整后，OpenCore 1.0.9 加载六个 UEFI 驱动，在 OpenCanopy 显示同盘的 `T14P (dmg)`，按回车开始读取恢复镜像。此处仅记录菜单测试，下面各项须用 T14p 实测。
+
 - [ ] OpenCore 菜单出现
 - [ ] 14 个核心全部启动
 - [ ] 进入恢复界面，键盘、小红点、USB 可用

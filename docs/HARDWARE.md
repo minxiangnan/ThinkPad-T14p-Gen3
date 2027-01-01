@@ -8,11 +8,12 @@
 
 | 硬件 | ID | 方案 | 状态 |
 |---|---|---|---|
+| UEFI 引导 | R2WET44W 1.26 | OpenCore 1.0.9 DEBUG、OpenCanopy | 虚拟 USB 盘已验证菜单可见及恢复项选择；T14p 实机首启待测 |
 | CPU 225H | | MADT 转换、CPUID 仿冒 | BIOS 1.26 的 14 组 APIC ID 与处理器 UID 对应关系已离线核对，待 Tahoe 启动验证；满频驱动为可选（`hwp`） |
 | 核显 Arc 130T | `8086:7D51` | 安全版无加速；加速用 XeGfx | 首装用 UEFIGraphicsFB。加速版看门狗检查持续翻转，26.7.5 的加速兼容性与回退待实测 |
 | 屏幕 3072×1920 120 Hz | `LEN41E2` | 随核显；亮度用 PNLF 表 | 待加速后验证 |
 | NVMe | `1CC4:6C14` | 系统自带 | 已准备 |
-| 有线 I219-V | `8086:57A1` | 自编译 IntelMausiEthernet，含 57A1 专用补丁 | 已准备。Windows 中目前是禁用状态 |
+| 有线 I219-V | `8086:57A1` | 自编译 IntelMausiEthernet，含 57A1 专用补丁 | 已准备。BIOS 允许访问，Windows 采集为 Error，Tahoe 插线联网待测 |
 | Wi-Fi BE201 | `8086:7740` | BE201 专用驱动 | 已准备 |
 | 蓝牙 BE201 | `8087:0037` | BE201 专用驱动 | 已准备 |
 | 声卡 ALC257 | `8086:7728` / `10EC:0257` | SimpleHDA，`alcid=18` | 已限定 Darwin 25.0.0 至 25.99.99，扬声器和耳机孔待实测 |

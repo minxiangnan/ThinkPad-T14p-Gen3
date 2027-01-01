@@ -21,20 +21,48 @@
 
 ## 装哪个版本
 
-Apple 目前最新是 26.7.5，但无线、蓝牙和显卡驱动的作者都只在 **26.7.3（25G342）** 上验证过。建议第一次先装 26.7.3，逐项跑通后再升级；两个版本都能用 `softwareupdate --fetch-full-installer --full-installer-version` 下载。
+2027-01-01 用 Apple 的 `softwareupdate --list-full-installers` 确认当前最新正式版为 **Tahoe 26.7.5（25G450）**。安装前以 Apple 当日列表为准。若有更新，先核对 BE201 无线与蓝牙、SimpleHDA 和 XeGfx 的支持记录。当前首装使用安全版，普通显示、SIP 开启、睡眠驱动关闭。
 
 ## 制作外置盘
 
-1. 外置盘用 GPT：一个 1 GB 以上的 FAT32 分区，其余留给 macOS。**抹盘前核对磁盘编号。**
-2. 构建 EFI，把 `dist/EFI` 整个文件夹复制到 FAT32 分区根目录：
+准备一只可以清空的 32 GB 以上安装 U 盘和一块 128 GB 以上的外置目标 SSD。先只接安装 U 盘。备好有线网络和 USB 键鼠，尽量直连机身接口。
+
+### 首选完整安装盘
+
+1. 在准备电脑上打开“磁盘工具 → 显示所有设备”，按容量和型号确认安装 U 盘，抹为 GUID 分区图、Mac OS 扩展（日志式），卷名 `T14PUSB`。以下命令会清空此卷。已有完整安装器时直接运行第二条。
+
+   ```bash
+   softwareupdate --fetch-full-installer --full-installer-version 26.7.5
+   sudo "/Applications/Install macOS Tahoe.app/Contents/Resources/createinstallmedia" --volume /Volumes/T14PUSB
+   ```
+
+2. 等待出现 `Install media now available`，运行 `diskutil list`。按安装卷名、容量、USB 连接确认其所在物理盘和同盘 EFI 分区。部分电脑会把正在运行的系统盘也列为 external。用 `diskutil info diskN` 核对后，将 `diskNs1` 替换为安装 U 盘实际的 EFI 分区号。
+
+   ```bash
+   sudo diskutil mount diskNs1
+   diskutil info diskNs1
+   ```
+
+3. 在仓库根目录操作。已有本次生成的 `dist/EFI` 时跳过构建。按上一步的 Mount Point 打开 U 盘 EFI 分区，把整个 `dist/EFI` 文件夹复制到分区根目录，确保路径是 `EFI/BOOT/BOOTx64.efi` 和 `EFI/OC/config.plist`。用 `⌘⇧.` 确认 `EFI/BOOT/.contentVisibility` 也复制成功。将 `tools/collect_macos.sh` 放入分区根目录下的 `tools/` 方便排错。拷贝完成后弹出整个安装盘。
 
    ```bash
    python3 tools/build_efi.py --acpi t14p-dump/acpi --smbios
    ```
 
-3. 下载恢复镜像。OpenCore 包内的 `Utilities/macrecovery` 提供 `macrecovery.py` 和各版本参数（`recovery_urls.txt`），把得到的 `com.apple.recovery.boot` 放到 FAT32 分区根目录。
-   恢复镜像安装需要联网：有线和 BE201 都还未验证，优先使用完整的 Tahoe 安装盘，或准备 USB 网卡。
-4. F12 选择外置盘启动。
+### 备用联网恢复盘
+
+本次本地准备的 `dist/T14p-Tahoe-25G450-Recovery.img` 是 2 GiB 的整盘镜像，含私人 EFI、Apple 恢复环境和日志采集脚本。用镜像写入工具把它写到单独的空白 U 盘，写入会覆盖该盘。也可在空白 FAT32 U 盘根目录直接复制 `dist/EFI` 和 `dist/com.apple.recovery.boot` 两个文件夹，预留至少 2 GiB。恢复安装需要联网下载系统，开始前确认能联网，优先插网线。
+
+镜像只保存在准备电脑，普通 EFI 构建不会同步重写它。更新 EFI 后请重新复制完整的 EFI 文件夹。Apple 恢复服务器的 `latest` 请求有时返回较早的恢复版本，此次使用完整安装器中经 Apple 签名分块校验的 x86_64 BaseSystem 和配套 chunklist。
+
+### 在 T14p 上启动和重启
+
+1. 接电源、安装 U 盘及目标 SSD。按 F12 选择安装 U 盘的 UEFI 项。安全版等待手动选择，首次选 `Install macOS Tahoe`，使用恢复盘时选带 `(dmg)` 的项目。跳过 OpenShell、Reset NVRAM、Toggle SIP 和 Windows。
+2. 在磁盘工具中显示所有设备，按接口、型号和容量核对**外置目标 SSD**。只在可以清空的目标盘上选择 GUID 分区图、APFS，命名为 `Tahoe`。内置 UMIS 和安装 U 盘都要保留。退出磁盘工具，把系统安装到 `Tahoe`。
+3. 安装期间保持两块盘连接。每次重启都按 F12 进同一份 OpenCore，有 `macOS Installer` 时优先选它，安装项消失后选 `Tahoe`。一直进入最初安装界面通常是重复选了 U 盘安装项。
+4. 进入桌面后先按下文禁用睡眠、留存日志。安全版仍需安装 U 盘引导。确认多次启动通过后，再将同一份 EFI 复制到外置 SSD 自己的 EFI 分区，保留 U 盘作为退路。
+
+### 重新构建与回退
 
 默认读取仓库中的 `t14p-dump/acpi`。目录缺失且省略 `--acpi` 时会使用 BIOS 1.26 的应急 MADT，跳过 DSDT 核对。正式安装请显式指定实机固件目录。
 
