@@ -63,6 +63,7 @@ T14p 的固件把 USB、触控板、声卡和网卡放在条件块里，后面�
 
 ## 文档
 
+- [硬件清单与支持状态](docs/HARDWARE.md)
 - [安装与回退](docs/INSTALL.md)
 - [日志与排错](docs/DEBUG.md)
 - [路线图与验收标准](docs/ROADMAP.md)
