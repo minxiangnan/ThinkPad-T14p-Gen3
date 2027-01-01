@@ -1,10 +1,10 @@
 # ThinkPad T14p Gen 3: read-only hardware collector for Windows.
 # Run in an elevated PowerShell, with Windows started from the firmware (F12), not through OpenCore:
 #   powershell -ExecutionPolicy Bypass -File .\collect_windows.ps1
-# Writes .\t14p-dump\report.txt and .\t14p-dump\acpi\*.dat. It uploads nothing and changes no setting.
+# Writes t14p-dump\report.txt and t14p-dump\acpi\*.dat in the repository folder. It uploads nothing and changes no setting.
 # Serial numbers, MAC addresses and the MSDM table (Windows product key) are not collected.
 # The acpi folder holds Lenovo firmware code: keep it private, do not commit it.
-param([string]$Out = (Join-Path (Get-Location) 't14p-dump'))
+param([string]$Out = (Join-Path (Split-Path -Parent $PSScriptRoot) 't14p-dump'))
 $ErrorActionPreference = 'Continue'
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $admin) { Write-Warning 'Not elevated: BIOS settings and some ACPI data may be missing.' }

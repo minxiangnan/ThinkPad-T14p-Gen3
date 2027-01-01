@@ -32,8 +32,13 @@
 1. **在 T14p 的 Windows 中采集硬件信息**（只读，不上传），以管理员身份运行：
 
    ```powershell
-   powershell -ExecutionPolicy Bypass -File .\tools\collect_windows.ps1
+   cd $env:USERPROFILE\Downloads
+   Invoke-WebRequest https://github.com/minxiangnan/ThinkPad-T14p-Gen3/archive/refs/heads/main.zip -OutFile t14p.zip
+   Expand-Archive t14p.zip -DestinationPath . -Force
+   powershell -ExecutionPolicy Bypass -File .\ThinkPad-T14p-Gen3-main\tools\collect_windows.ps1
    ```
+
+   结果在 `ThinkPad-T14p-Gen3-main\t14p-dump`。
 
 2. **把 `t14p-dump` 拷到 Mac 或 Linux，检查并构建**（需要 Python 3.8+）：
 
