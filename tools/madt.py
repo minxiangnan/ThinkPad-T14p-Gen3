@@ -1,9 +1,9 @@
 """MADT helpers: turn x2APIC-only (type 9) CPU entries into the Local APIC (type 0) entries macOS reads."""
 import struct
 
-# Core Ultra 5 225H APIC IDs in P, E, LP-E order, as used on another 225H laptop (ThinkBook 21TK).
-# Only used until a dump of the T14p's own MADT is supplied.
+# 应急表也使用 T14p BIOS 1.26 的编号。顺序为 P、E、LP-E，编号对应固件的 PRxx._UID。
 FALLBACK_225H = [0x00, 0x08, 0x20, 0x28, 0x10, 0x12, 0x14, 0x16, 0x18, 0x1A, 0x1C, 0x1E, 0x40, 0x42]
+FALLBACK_UIDS = [0, 1, 10, 11, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13]
 
 
 def build_table(body, oem=b'T14PG3', table_id=b'ApicLgcy'):
@@ -27,7 +27,7 @@ def order_cores(ids):
 
 def fallback():
     body = struct.pack('<II', 0xFEE00000, 1)
-    body += b''.join(lapic(n, i) for n, i in enumerate(FALLBACK_225H))
+    body += b''.join(lapic(uid, i) for uid, i in zip(FALLBACK_UIDS, FALLBACK_225H))
     body += struct.pack('<BBBBII', 1, 12, 2, 0, 0xFEC00000, 0)
     body += struct.pack('<BBBBIH', 2, 10, 0, 0, 2, 0) + struct.pack('<BBBBIH', 2, 10, 0, 9, 9, 0xD)
     body += struct.pack('<BBBHB', 4, 6, 0xFF, 0xD, 1)
@@ -49,18 +49,26 @@ def parse(table):
 def convert(table):
     """Return (new_table or None, note). None means the firmware table can be used unchanged."""
     entries = parse(table)
-    usable = [e for e in entries if e[0] == 0 and e[4] & 1]
-    x2 = [struct.unpack_from('<I', e, 4)[0] for e in entries if e[0] == 9 and e[8] & 1]
+    # Local APIC 的处理器 UID 在偏移 2，x2APIC 的 32 位 UID 在偏移 12。
+    # 同一个 APIC ID 必须始终关联同一个 ACPI 处理器，不能拿排序后的序号代替 UID。
+    if any(len(e) != {0: 8, 9: 16}[e[0]] for e in entries if e[0] in (0, 9)):
+        raise ValueError('MADT 处理器条目长度错误')
+    usable = [(e[3], e[2]) for e in entries if e[0] == 0 and e[4] & 1]
+    x2 = [struct.unpack_from('<I4xI', e, 4) for e in entries if e[0] == 9 and e[8] & 1]
     if not x2:
         return None, 'firmware MADT already has %d usable Local APIC entries' % len(usable)
-    if max(x2) > 0xFE:
+    processors = usable + x2
+    uids = dict(processors)
+    if max(uids) > 0xFE:
         raise ValueError('APIC ID above 0xFE cannot be expressed as a Local APIC entry')
-    ids = [e[3] for e in usable] + x2
-    if len(set(ids)) != len(ids):
+    if len(uids) != len(processors):
         raise ValueError('duplicate APIC IDs in firmware MADT')
-    ids = order_cores(ids)
+    # 旧式条目只有一字节，0xFF 在 Local APIC NMI 中表示所有处理器。
+    if max(uids.values()) > 0xFE or len(set(uids.values())) != len(uids):
+        raise ValueError('MADT 处理器 UID 超出范围或重复，无法安全转换')
+    ids = order_cores(list(uids))
     # Types 0/9 are rebuilt; 4/10 (NMI) become one all-CPU LINT1 NMI.
     keep = [e for e in entries if e[0] in (1, 2)]
-    body = table[36:44] + b''.join(lapic(n, i) for n, i in enumerate(ids)) + b''.join(keep)
+    body = table[36:44] + b''.join(lapic(uids[i], i) for i in ids) + b''.join(keep)
     body += struct.pack('<BBBHB', 4, 6, 0xFF, 0xD, 1)
     return build_table(body), 'converted %d CPUs: %s' % (len(ids), ' '.join('%02X' % i for i in ids))
