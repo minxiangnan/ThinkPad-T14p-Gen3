@@ -20,7 +20,7 @@
 | 键盘 / 小红点 | `LEN0071` / `LEN0321` | VoodooPS2 | 已准备 |
 | 触控板 | `ELAN0676`，控制器 `8086:7778` | VoodooI2C 轮询、DSDT 补丁 | 已准备 |
 | 摄像头 | `30C9:00EC` 接口 0 | 预计系统自带 UVC 驱动可用 | 待测 |
-| USB | `8086:777D`、`8086:7EC0` | USBToolBox 通用映射；`tools/usbmap_macos.py` 生成定制映射 | 已准备；定制映射为可选（`usbmap`），需先在本机生成 |
+| USB | `8086:777D`、`8086:7EC0` | 首装用 USBToolBox 通用映射，定制映射为可选（`usbmap`） | 定制工具已离线检查内置设备 VID/PID、外部端口和每控制器 15 端口上限，需在本机生成并实测 |
 | 电池 / 热键 / 充电阈值 | `LEN0268` 及 EC | SMCBatteryManager、ECEnabler、BrightnessKeys；YogaSMC 默认关闭 | 电池已准备，热键待测 |
 | 睡眠 | 固件使用 S0ix | S0ixStandby、DeepIdleInputWake、`SSDT-SLEEP-T14P` | 可选（`sleep`），依赖显卡加速 |
 

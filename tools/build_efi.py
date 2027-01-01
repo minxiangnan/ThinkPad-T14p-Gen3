@@ -16,6 +16,7 @@ from pathlib import Path
 
 import dsdt_patches
 import madt
+import usbmap_macos
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE, DIST = ROOT / '.cache', ROOT / 'dist'
@@ -197,13 +198,15 @@ def exclude_usb4_nhi(kexts):
 
 def usb_map(dest):
     """用 tools/usbmap_macos.py 在 T14p 上生成的端口表做成无代码驱动，供 USBToolBox 使用。"""
+    table = plistlib.loads(USBMAP.read_bytes())
+    usbmap_macos.validate(table)
     (dest / 'Contents').mkdir(parents=True)
     plist = {
         'CFBundleIdentifier': 'io.github.t14p.USBMap', 'CFBundleName': 'T14pUSBMap',
         'CFBundleInfoDictionaryVersion': '6.0', 'CFBundlePackageType': 'KEXT', 'CFBundleSignature': '????',
         'CFBundleShortVersionString': '1.0.0', 'CFBundleVersion': '1.0.0', 'OSBundleRequired': 'Root',
         'OSBundleLibraries': {'com.dhinakg.USBToolBox.kext': '1.0.0'},
-        'IOKitPersonalities': plistlib.loads(USBMAP.read_bytes())}
+        'IOKitPersonalities': table}
     (dest / 'Contents/Info.plist').write_bytes(plistlib.dumps(plist))
 
 
@@ -217,7 +220,7 @@ def kext_entry(kexts, rel, enabled, lo, hi):
             'MaxKernel': hi, 'MinKernel': lo, 'PlistPath': 'Contents/Info.plist'}
 
 
-def install_kexts(kexts):
+def install_kexts(kexts, features):
     add = []
     for source, inner, name, enabled, lo, hi in KEXTS:
         name = name or Path(inner).name
@@ -228,7 +231,8 @@ def install_kexts(kexts):
         add += nested + main if where == '-' else main + nested
         if name == 'UTBDefault.kext':
             exclude_usb4_nhi(kexts)
-            if USBMAP.is_file():
+            # 定制表损坏时，仅阻止该项实验，安全版始终可以独立重建。
+            if 'usbmap' in features:
                 usb_map(kexts / 'T14pUSBMap.kext')
                 add.append(kext_entry(kexts, 'T14pUSBMap.kext', False, *TAHOE))
         if name == 'VoodooI2C.kext':
@@ -534,7 +538,7 @@ def build(stage, a, table, previous, features):
         print('SMBIOS: %s' % ('reusing the identity from the previous build' if previous else 'new identity generated'))
     with zipfile.ZipFile(io.BytesIO(oc)) as z:
         sample = z.read('Docs/Sample.plist')
-    kext_add = install_kexts(kexts)
+    kext_add = install_kexts(kexts, features)
 
     def finish(folder, mode, features=()):
         config = folder / 'OC/config.plist'
