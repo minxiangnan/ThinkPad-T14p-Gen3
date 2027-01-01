@@ -7,3 +7,5 @@ opencore-*.txt
 __pycache__/
 .DS_Store
 .claude/
+# 自己编写的 ACPI 表需要提交成品，构建时不依赖 iasl
+!acpi/*.aml

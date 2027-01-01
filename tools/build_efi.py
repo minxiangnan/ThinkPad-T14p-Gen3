@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Build the ThinkPad T14p Gen 3 (21RU) OpenCore EFI from pinned upstream releases.
+"""Build the ThinkPad T14p Gen 3 (21RU) OpenCore EFI for macOS Tahoe from pinned upstream releases.
 
     python3 tools/build_efi.py                         # generic 225H MADT, no serials
-    python3 tools/build_efi.py --acpi path/to/acpi     # MADT from the T14p's own firmware dump
+    python3 tools/build_efi.py --acpi t14p-dump/acpi   # T14p 实测固件：转换 MADT，并核对 DSDT 补丁能否命中
     python3 tools/build_efi.py --smbios                # also generate a private SMBIOS identity
 
 Output: dist/EFI. dist/ and .cache/ are git-ignored; an EFI built with --smbios must never be published.
@@ -10,6 +10,7 @@ Output: dist/EFI. dist/ and .cache/ are git-ignored; an EFI built with --smbios 
 import argparse, hashlib, io, json, os, platform, plistlib, secrets, shutil, subprocess, sys, urllib.request, uuid, zipfile
 from pathlib import Path
 
+import dsdt_patches
 import madt
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -17,7 +18,13 @@ CACHE, DIST = ROOT / '.cache', ROOT / 'dist'
 SOURCES = json.loads((ROOT / 'tools/sources.json').read_text())
 MODEL = 'MacBookPro16,2'
 APPLE = '7C436110-AB2A-4BBB-A880-FE41995C9F82'
-BOOT_ARGS = '-v keepsyms=1 debug=0x100 revpatch=sbvmm,cpuname revcpu=1 -vi2c-force-polling -ibtcompatbeta'
+# alcid=18：ALC257 的声卡布局，同为 225H + ALC257 的 ThinkBook 14 G7+ 在 26.7.3 上用它配合 SimpleHDA 正常发声。
+# -vi2c-force-polling：VoodooGPIO 不支持 Arrow Lake 的 GPIO 控制器（INTC105E），触控板只能轮询。
+BOOT_ARGS = '-v keepsyms=1 debug=0x100 revpatch=sbvmm,cpuname revcpu=1 -vi2c-force-polling alcid=18'
+
+# 本项目只面向 macOS Tahoe（Darwin 25），不再携带 Sequoia 驱动，见 AGENTS.md 的“目标系统”。
+TAHOE = ('25.0.0', '25.99.99')
+BE201 = 'BE201-Tahoe-Drivers-20261116/'
 
 # source, path inside the archive, name in EFI/OC/Kexts, enabled, MinKernel, MaxKernel
 KEXTS = [
@@ -36,12 +43,16 @@ KEXTS = [
     ('VoodooI2C', 'VoodooI2CHID.kext', None, True, '', ''),
     ('USBToolBox', 'USBToolBox.kext', None, True, '', ''),
     ('USBToolBox', 'UTBDefault.kext', None, True, '', ''),
-    ('IntelMausiEthernet', 'IntelMausiEthernet-V3.0.1/Release/IntelMausiEthernet.kext', None, True, '', ''),
-    ('AirportBZ-Sequoia', 'AirportItlwm.kext', 'AirportItlwm-Sequoia.kext', True, '24.2.0', '24.99.99'),
-    ('AirportBZ-Tahoe', 'AirportItlwm.kext', 'AirportItlwm-Tahoe.kext', True, '25.0.0', '25.99.99'),
-    ('IntelBluetooth', 'IntelBluetoothFirmware.kext', None, True, '', ''),
-    ('IntelBluetooth', 'IntelBTPatcher.kext', None, True, '', ''),
-    ('BrcmPatchRAM', 'BlueToolFixup.kext', None, True, '', ''),
+    # 上游源码 3.1.0 自行编译：发行版 3.0.1 不认识本机的 8086:57A1，见 tools/build_mausi.sh。
+    ('IntelMausiEthernet', 'IntelMausiEthernet.kext', None, True, '', ''),
+    # Tahoe 移除了 AppleHDA，由 SimpleHDA 恢复；它的控制器表已包含本机的 8086:7728。
+    ('SimpleHDA', 'SimpleHDA-Tahoe-v1.0.3-RELEASE/SimpleHDA.kext', None, True, '25.0.0', ''),
+    # BE201 专用驱动组（Wi-Fi 8086:7740 + 蓝牙 8087:0037）。四个必须成套使用，顺序按作者说明，
+    # 且不能再加载通用的 IntelBluetoothFirmware / BlueToolFixup，否则会重名或抢同一个设备。
+    ('BE201-Tahoe', BE201 + 'IntelBTPatcher-Tahoe.kext', 'IntelBTPatcher.kext', True, *TAHOE),
+    ('BE201-Tahoe', BE201 + 'BE201BluetoothFirmware-Tahoe.kext', 'BE201BluetoothFirmware.kext', True, *TAHOE),
+    ('BE201-Tahoe', BE201 + 'BlueToolFixup-Tahoe.kext', 'BlueToolFixup.kext', True, *TAHOE),
+    ('BE201-Tahoe', BE201 + 'AirportItlwm-Tahoe.kext', 'AirportItlwm.kext', True, *TAHOE),
 ]
 # Nested bundles to load, in order, before (-) or after (+) their parent.
 PLUGINS = {
@@ -49,11 +60,17 @@ PLUGINS = {
     'VoodooI2C.kext': ('-', ['VoodooGPIO', 'VoodooI2CServices']),
 }
 DRIVERS = ['OpenRuntime.efi', 'OpenHfsPlus.efi', 'ResetNvramEntry.efi', 'ToggleSipEntry.efi', 'LegionCbmrFix.efi']
-ACPI = ['SSDT-PLUG-ALT.aml', 'SSDT-EC-USBX-LAPTOP.aml', 'SSDT-RTCAWAC.aml', 'SSDT-PNLF.aml']
+# SSDT-USBX-T14P 是本仓库 acpi/ 里自己写的表：固件已有名为 EC 的控制器，不能再用会重复创建 EC 的通用表。
+ACPI = ['SSDT-PLUG-ALT.aml', 'SSDT-USBX-T14P.aml', 'SSDT-RTCAWAC.aml', 'SSDT-PNLF.aml']
 
 
 def fetch(name):
     src = SOURCES[name]
+    if 'path' in src:  # 随仓库提供的自编译成品，同样核对哈希
+        data = (ROOT / src['path']).read_bytes()
+        if hashlib.sha256(data).hexdigest() != src['sha256']:
+            sys.exit('%s: %s does not match its pinned SHA-256' % (name, src['path']))
+        return data
     path = CACHE / (name + ('' if name.endswith('.aml') else '.zip'))
     if not path.exists():
         print('download', name)
@@ -102,6 +119,21 @@ def i2c_matcher(dest):
     (dest / 'Contents/Info.plist').write_bytes(plistlib.dumps(plist))
 
 
+def exclude_usb4_nhi(kexts):
+    """收紧 UTBDefault 的 PCI 类匹配，避免把 USB4 主机路由器当成 USB 控制器。
+
+    原规则 0x0c030000&0xffff0000 会命中类代码 0c0340 的 USB4 NHI（T14p 有两个，00:0D.2 和 00:0D.3）。
+    改为只匹配 UHCI / OHCI / EHCI / xHCI；做法来自 Gsheep0729 的 255H 仓库，已在同平台确认误绑消失。
+    """
+    path = kexts / 'UTBDefault.kext/Contents/Info.plist'
+    info = plistlib.loads(path.read_bytes())
+    for personality in info['IOKitPersonalities'].values():
+        if personality.get('IOPCIClassMatch') != '0x0c030000&0xffff0000':
+            sys.exit('UTBDefault: unexpected IOPCIClassMatch, review exclude_usb4_nhi()')
+        personality['IOPCIClassMatch'] = ' '.join('0x0c03%s000&0xffffff00' % n for n in '0123')
+    path.write_bytes(plistlib.dumps(info))
+
+
 def kext_entry(kexts, rel, enabled, lo, hi):
     info = plistlib.loads((kexts / rel / 'Contents/Info.plist').read_bytes())
     exe = info.get('CFBundleExecutable')
@@ -121,6 +153,8 @@ def install_kexts(kexts):
         nested = [kext_entry(kexts, '%s/Contents/PlugIns/%s.kext' % (name, p), enabled, lo, hi) for p in plugins]
         main = [kext_entry(kexts, name, enabled, lo, hi)]
         add += nested + main if where == '-' else main + nested
+        if name == 'UTBDefault.kext':
+            exclude_usb4_nhi(kexts)
         if name == 'VoodooI2C.kext':
             i2c_matcher(kexts / 'T14pI2CArrowLakeH.kext')
             add.append(kext_entry(kexts, 'T14pI2CArrowLakeH.kext', enabled, lo, hi))
@@ -144,7 +178,7 @@ def configure(sample, kext_add, madt_table, identity):
     c['ACPI']['Delete'] = [dict(drop, Comment='Drop VT-d DMAR', TableSignature=b'DMAR')]
     if madt_table:
         c['ACPI']['Delete'].append(dict(drop, Comment='Drop x2APIC-only MADT, replaced by APIC-T14P', TableSignature=b'APIC'))
-    c['ACPI']['Patch'] = []
+    c['ACPI']['Patch'] = dsdt_patches.opencore()
     c['ACPI']['Quirks']['ResetLogoStatus'] = True
 
     c['Booter']['MmioWhitelist'] = []
@@ -218,6 +252,13 @@ def main():
     else:
         table, note = madt.fallback(), 'generic 225H table (no T14p dump supplied)'
     print('MADT:', note)
+    if a.acpi:
+        # 先在内存里套用一遍补丁：固件与特征对不上时立刻停止，而不是等到启动失败才发现。
+        try:
+            dsdt_patches.apply((a.acpi / 'dsdt.dat').read_bytes())
+        except (OSError, ValueError) as e:
+            sys.exit('DSDT patches: %s' % e)
+        print('DSDT: all %d patches match' % len(dsdt_patches.PATCHES))
 
     oc = fetch('OpenCore')
     efi = DIST / 'EFI'
@@ -234,7 +275,9 @@ def main():
         else:
             extract(oc, 'X64/EFI/OC/Drivers/' + d, efi / 'OC/Drivers' / d)
     for t in ACPI:
-        if t in SOURCES:
+        if (ROOT / 'acpi' / t).is_file():
+            shutil.copyfile(ROOT / 'acpi' / t, acpi / t)
+        elif t in SOURCES:
             (acpi / t).write_bytes(fetch(t))
         else:
             extract(oc, 'Docs/AcpiSamples/Binaries/' + t, acpi / t)

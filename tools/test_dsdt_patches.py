@@ -1,0 +1,25 @@
+"""用仓库里的真实 DSDT 检查补丁：命中次数、表长度、校验和，以及 BIOS 变化时会报错。"""
+import unittest
+from pathlib import Path
+
+import dsdt_patches
+
+DSDT = (Path(__file__).resolve().parent.parent / 't14p-dump/acpi/dsdt.dat').read_bytes()
+
+
+class DsdtPatches(unittest.TestCase):
+    def test_real_dsdt(self):
+        out = dsdt_patches.apply(DSDT)
+        self.assertEqual(len(out), len(DSDT))
+        self.assertEqual(sum(out) & 0xFF, 0)
+        for _, find, _, _ in dsdt_patches.PATCHES:
+            self.assertNotIn(find, out)
+
+    def test_changed_firmware_is_rejected(self):
+        # 模拟 BIOS 升级后条件块长度变化：必须报错，不能静默跳过。
+        with self.assertRaises(ValueError):
+            dsdt_patches.apply(DSDT.replace(bytes.fromhex('a086e601'), bytes.fromhex('a086e701')))
+
+
+if __name__ == '__main__':
+    unittest.main()

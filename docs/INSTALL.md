@@ -2,16 +2,18 @@
 
 ## 动手之前
 
-- **先备份 BitLocker / 设备加密恢复密钥。** Windows 家庭版也可能开启了设备加密，关闭安全启动后可能要求输入 48 位密钥。可在 <https://account.microsoft.com/devices/recoverykey> 查看。
+- **确认 BitLocker / 设备加密状态。** 采集时 C 盘和 D 盘都未受保护；若之后开启过，先备份恢复密钥，关闭安全启动后可能要求输入 48 位密钥。可在 <https://account.microsoft.com/devices/recoverykey> 查看。
 - **不要装到内置硬盘。** 检测时 C 盘剩 20.33 GB、D 盘剩 24.13 GB，空间不够。用 128 GB 以上的外置 USB SSD，同时也最容易回退。
 - **不要改动内置硬盘的 ESP。** OpenCore 只放在外置盘上。
 - Windows 始终从 F12 菜单直接启动，不经 OpenCore，避免 macOS 的 ACPI 修改影响 Windows。
 
 ## BIOS 设置（F1）
 
+不要在此时升级 BIOS：DSDT 补丁针对 R2WET44W (1.26)，升级后要重新采集并构建。
+
 | 项目 | 设置 |
 |---|---|
-| Secure Boot | 关闭（测试结束可恢复） |
+| Secure Boot | 现为开启，需关闭（测试结束可恢复） |
 | VMD（如果有） | 关闭前先确认 Windows 没有使用它，否则 Windows 会无法启动 |
 | VT-d / Kernel DMA Protection | 先保持默认，EFI 已移除 DMAR；卡在内核交接时再关 |
 | Ethernet LAN | 开启，便于安装时联网 |
@@ -27,7 +29,7 @@
    ```
 
 3. 下载恢复镜像。OpenCore 包内的 `Utilities/macrecovery` 提供 `macrecovery.py` 和各版本参数（`recovery_urls.txt`），把得到的 `com.apple.recovery.boot` 放到 FAT32 分区根目录。
-   恢复镜像安装需要联网：BE201 未验证，建议准备网线，或使用完整安装盘。
+   恢复镜像安装需要联网：有线和 BE201 都还未验证，优先使用完整的 Tahoe 安装盘，或准备 USB 网卡。
 4. F12 选择外置盘启动。
 
 没有提供 `--acpi` 时，脚本使用一张通用 225H MADT，CPU 编号取自另一台 225H 机型，只适合应急试启动。
@@ -45,7 +47,7 @@
 | OpenCore 菜单之前 | 安全启动是否关闭、EFI 路径是否正确 |
 | `EXITBS:START` 之后无输出 | DMAR、Booter 设置、VT-d |
 | CPU 启动或 `LAPIC` 附近 | 是否用了本机 `apic.dat` 构建 |
-| `Waiting for root device` | USB 接口，换另一个口；XHCI 是否被 DSDT 条件块隐藏 |
+| `Waiting for root device` | USB 接口，换另一个口；日志里四条 DSDT 补丁是否都已应用 |
 | 有日志但黑屏 | UEFIGraphicsFB |
 
 ## 进入系统后

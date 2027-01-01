@@ -1,9 +1,9 @@
 # ThinkPad T14p Gen 3 (21RU) Hackintosh
 
-联想 ThinkPad T14p Gen 3（Core Ultra 5 225H / Arc 130T）的 OpenCore 适配仓库。目标是 macOS Tahoe 26.7.3 日用可用，逐项修复。
+联想 ThinkPad T14p Gen 3（Core Ultra 5 225H / Arc 130T）的 OpenCore 适配仓库。唯一目标是 **macOS Tahoe** 最新正式版（目前 26.7.5）日用可用，逐项修复。
 
 > [!WARNING]
-> **当前处于 v0.1 首次引导准备阶段，还没有在 T14p 上启动过。** 配置通过了 `ocvalidate` 和离线检查，这只说明格式正确，不说明能启动。下表中没有任何一项是 T14p 实测结果。
+> **当前处于 v0.2 首次引导准备阶段，还没有在 T14p 上启动过。** 配置通过了 `ocvalidate` 和离线检查，这只说明格式正确，不说明能启动。“本机”一列是 Windows 实测采集，“状态”一列没有任何一项是 T14p 上的 macOS 实测结果。
 
 ## 硬件与状态
 
@@ -11,23 +11,29 @@
 |---|---|---|---|
 | 引导 | BIOS R2WET44W (1.26) | OpenCore 1.0.9 DEBUG，`MacBookPro16,2` | 待首次启动 |
 | CPU | 225H，4P + 8E + 2LP-E，无超线程 | MADT 转换 + Ice Lake CPUID 仿冒 | 待测 |
-| 核显 | Arc 130T | 第一阶段 UEFIGraphicsFB（无加速）；第二阶段 WTLIntelGfx | 待测；同款核显已在 ThinkBook 上加速成功 |
+| 核显 | Arc 130T `8086:7D51` | 第一阶段 UEFIGraphicsFB（无加速）；第二阶段 WTLIntelGfx | 待测；同款核显已在 ThinkBook 上加速成功 |
 | 屏幕 | MNE507ZA2-3，3072×1920，120 Hz | 随图形栈处理 | 待测 |
-| Wi-Fi | Intel BE201 | [AirportBZ](https://github.com/HuajiFruit/AirportBZ) | 待测，见下文限制 |
-| 蓝牙 | Intel BE201 | IntelBluetoothFirmware 2.5.4 | USB ID 未知，可能不在支持列表 |
-| 有线 | I219-V | IntelMausiEthernet 3.0.1 | 待测，Windows 中现为禁用 |
-| 声卡 | Realtek，具体型号未知 | Tahoe 需 SimpleHDA | 等编解码器 ID |
-| 键盘 / 小红点 | 推测为 PS/2 | VoodooPS2 | 待测 |
-| 触控板 | 未确认；`LTCN0001` 在 Windows 报 Code 19 | VoodooI2C 轮询 + Arrow Lake-H 匹配 | 待测 |
+| Wi-Fi | Intel BE201 `8086:7740` | [BE201 专用驱动](https://github.com/wqhqq1/Airportitlwm-BE201) 1.4.4 | 待测；作者称已支持 AirDrop |
+| 蓝牙 | Intel BE201 `8087:0037` | 同一套驱动的蓝牙组件 | 待测；同型号在作者机器上可用 |
+| 有线 | I219-V `8086:57A1` | 自行编译的 IntelMausiEthernet 3.1.0 | 待测 |
+| 声卡 | Realtek ALC257 `10EC:0257`，控制器 `8086:7728` | SimpleHDA 1.0.3 + `alcid=18` | 待测；同款芯片在 ThinkBook 的 26.7.3 上正常 |
+| 键盘 / 小红点 | PS/2，`LEN0071` / `LEN0321` | VoodooPS2 | 待测 |
+| 触控板 | `ELAN0676`，I2C0 `8086:7778` | DSDT 补丁 + VoodooI2C 轮询 | 待测 |
 | 电池 / 热键 | ThinkPad EC | SMCBatteryManager、ECEnabler；YogaSMC 已放入但默认关闭 | 待测 |
-| NVMe | UMIS RPJYJ1T24MML1AWQ | 原生 | 待测 |
-| USB | 两个 USB4 主机路由器 | USBToolBox 通用映射，之后定制 | 待测；USB4/雷电预期不可用 |
+| NVMe | UMIS RPJYJ1T24MML1AWQ `1CC4:6C14` | 原生 | 待测 |
+| USB | 两个 USB4 主机路由器 | USBToolBox 通用映射（已排除 USB4 主机路由器），之后定制 | 待测；USB4/雷电预期不可用 |
 | 睡眠 | S0ix | 第三阶段 | 未开始 |
 | 指纹、红外人脸、NPU | | | 预期不可用或需长期研究 |
 
-“完美”有硬边界：参考机型至今也没有解决 AirDrop / 随航、NPU 和 USB4。本仓库会把这些如实列为限制。
+“完美”有硬边界：参考机型至今也没有解决随航、NPU 和 USB4。本仓库会把这些如实列为限制。
+
+## DSDT 补丁
+
+T14p 的固件把 USB、触控板、声卡和网卡放在条件块里，后面又无条件引用它们；macOS 加载时会找不到这些设备。[`tools/dsdt_patches.py`](tools/dsdt_patches.py) 用四条补丁解决，并在构建时用真实 DSDT 核对。**升级 BIOS 后必须重新采集再构建。**
 
 ## 开始使用
+
+硬件采集已经完成，未升级 BIOS 时从第 2 步开始。
 
 1. **在 T14p 的 Windows 中采集硬件信息**（采集只读；推送是单独一步），以管理员身份运行：
 
@@ -53,13 +59,15 @@
 
 3. 按 [docs/INSTALL.md](docs/INSTALL.md) 制作 **外置 USB SSD** 并启动。
 
-构建脚本从各上游 Release 下载，逐个核对 SHA-256，用 OpenCore 自带的 `Sample.plist` 生成配置，最后运行 `ocvalidate`。仓库里不放第三方二进制。
+构建脚本从各上游 Release 下载，逐个核对 SHA-256，用 OpenCore 自带的 `Sample.plist` 生成配置，最后运行 `ocvalidate`。直接使用的第三方驱动不放进仓库；需要自行编译的源码和成品在 [third_party/](third_party/README.md)。
 
 ## 文档
 
 - [安装与回退](docs/INSTALL.md)
 - [路线图与验收标准](docs/ROADMAP.md)
 - [从参考仓库吸收了什么](docs/REFERENCES.md)
+- [第三方代码登记](third_party/README.md)
+- [项目强制规范](AGENTS.md)
 
 ## 隐私
 
