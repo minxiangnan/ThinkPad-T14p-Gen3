@@ -43,17 +43,29 @@
    diskutil info diskNs1
    ```
 
-3. 在仓库根目录操作。已有本次生成的 `dist/EFI` 时跳过构建。按上一步的 Mount Point 打开 U 盘 EFI 分区，把整个 `dist/EFI` 文件夹复制到分区根目录，确保路径是 `EFI/BOOT/BOOTx64.efi` 和 `EFI/OC/config.plist`。用 `⌘⇧.` 确认 `EFI/BOOT/.contentVisibility` 也复制成功。将 `tools/collect_macos.sh` 放入分区根目录下的 `tools/` 方便排错。拷贝完成后弹出整个安装盘。
+3. 在仓库根目录操作。已有本次生成的私人安全版 `dist/EFI` 时跳过构建。按上一步的 Mount Point 打开 U 盘 EFI 分区，把整个 `dist/EFI` 文件夹复制到分区根目录，确保路径是 `EFI/BOOT/BOOTx64.efi` 和 `EFI/OC/config.plist`。用 `⌘⇧.` 确认 `EFI/BOOT/.contentVisibility` 也复制成功。将 `tools/collect_macos.sh` 放入分区根目录下的 `tools/` 方便排错。
 
    ```bash
    python3 tools/build_efi.py --acpi t14p-dump/acpi --smbios
+   ```
+
+4. 弹出前逐文件核对，包括隐藏文件。把下面的 `/Volumes/EFI` 换成上一步确认的 U 盘 EFI 挂载点。出现“EFI 校验通过”后弹出整个安装盘。若有文件缺失或校验失败，按提示重新复制后再检查。
+
+   ```bash
+   # 从仓库根目录运行。两侧以各自的 EFI 父目录为基准，相对路径包含 BOOT 和 OC。
+   (
+     set -o pipefail
+     (cd dist && find EFI -type f -exec shasum -a 256 {} +) |
+       (cd "/Volumes/EFI" && shasum -a 256 -c --quiet --strict -) &&
+       echo 'EFI 校验通过'
+   )
    ```
 
 ### 备用联网恢复盘
 
 本次本地准备的 `dist/T14p-Tahoe-25G450-Recovery.img` 是 2 GiB 的整盘镜像，含私人 EFI、Apple 恢复环境和日志采集脚本。用镜像写入工具把它写到单独的空白 U 盘，写入会覆盖该盘。也可在空白 FAT32 U 盘根目录直接复制 `dist/EFI` 和 `dist/com.apple.recovery.boot` 两个文件夹，预留至少 2 GiB。恢复安装需要联网下载系统，开始前确认能联网，优先插网线。
 
-镜像只保存在准备电脑，普通 EFI 构建不会同步重写它。更新 EFI 后请重新复制完整的 EFI 文件夹。Apple 恢复服务器的 `latest` 请求有时返回较早的恢复版本，此次使用完整安装器中经 Apple 签名分块校验的 x86_64 BaseSystem 和配套 chunklist。
+镜像含有私人 SMBIOS，只保存在准备电脑，普通 EFI 构建不会同步重写它。更新 EFI 后请重新复制完整的 EFI 文件夹。Apple 恢复服务器的 `latest` 请求有时返回较早的恢复版本，此次使用完整安装器中经 Apple 签名分块校验的 x86_64 BaseSystem 和配套 chunklist。
 
 ### 在 T14p 上启动和重启
 

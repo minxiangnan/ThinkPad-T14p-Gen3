@@ -13,12 +13,28 @@
 
 ## 阶段 1：能启动、能安装（现在）
 
-2027-01-01 在 QEMU/OVMF 的虚拟 USB 盘复现过自动选择 `BOOTx64.efi` 导致 `Already started`。调整后，OpenCore 1.0.9 加载六个 UEFI 驱动，在 OpenCanopy 显示同盘的 `T14P (dmg)`，按回车开始读取恢复镜像。此处仅记录菜单测试，下面各项须用 T14p 实测。
+以下各项都以 T14p 实测为准。首次使用[完整安装盘和安全版 EFI](INSTALL.md#首选完整安装盘)。
 
 - [ ] OpenCore 菜单出现
 - [ ] 14 个核心全部启动
 - [ ] 进入恢复界面，键盘、小红点、USB 可用
 - [ ] 装到外置盘并进入桌面（此时界面卡顿是正常的）
+
+### 模拟启动记录
+
+2027-01-01 用 Alpine 3.22 的 ACPICA 20230628-r0（`iasl` 和 `acpiexec`）加载 BIOS 1.26 的 DSDT、原厂 SSDT 和安全版附加表。在模拟的 Darwin 接口下，`PR00` 至 `PR13` 与 `CP00` 至 `CP13` 的 `_UID` 逐对相同，后者的 `_STA` 均返回 `0x0F`。
+
+采集文件缺少固件运行时内存值。全零模拟时原表与补丁版均有 14 处 XHCI 端口引用找不到对象。按原厂 SSDT 的引用设置模拟输入 `PU2C=10`、`PU3C=2`、`CWFC=1`、`GBES=1` 后，安全版和可选睡眠版均可加载，HS01、HS10、SS01、SS02 的地址分别为 1、10、13、14。GLAN、CNVW、HDAS、I2C0 的地址与采集记录一致。以上输入只用于检查条件分支，真机继续读取固件提供的值。
+
+QEMU 10.0.0、TCG、OVMF 测试使用空白 SMBIOS 身份，日志、串口和屏幕截图保留在本机。早期崩溃时尚未进入可执行采集脚本的系统。
+
+- **虚拟 USB 启动菜单**。使用恢复服务器返回的 26.6.2，复现了自动选择 `BOOTx64.efi` 导致的 `Already started`。隐藏自身入口并取消首装倒计时后，OpenCore 1.0.9 加载六个 UEFI 驱动，手动选择同盘的 `T14P (dmg)` 后进入镜像中的 `boot.efi`。
+- **26.7.5（25G450）虚拟 USB 恢复盘**。从完整安装器提取 x86_64 BaseSystem，核对 Apple 签名和 140 个分块。逐文件读回 FAT32 镜像后，仅清空副本的私人身份。手选 `T14P (dmg)`，OpenCore 读出的 SHA-256 与原文件相同，通过签名检查并加载 APFS 驱动。25 项驱动注入成功，串口记录 `HANDOFF TO XNU`。Darwin 25.6.0 随后在 `_processor_boot` 路径发生内核崩溃。
+- **25G450 恢复环境对照**。用虚拟 SATA 盘直接挂载同一 BaseSystem 的 APFS，4 GB 内存、单 vCPU，按下文调整虚拟机副本。25 项驱动同样注入成功，屏幕显示 `hello from launchd` 和 `BaseSystem environment starting`。恢复服务 `recoveryosd` 运行后报告找不到外层镜像设备信息并尝试建立 Aqua 会话。实体 USB 引导、图形安装界面、外置盘安装和重启仍待实测。
+
+对照试验中，QEMU 原有的 `Processor (C000)` 与 `SSDT-PLUG-ALT` 重复声明 CPU 0，触发 `processor 0 already booted`。临时关闭该表后又在 `xcpm_idle` 出现异常。T14p BIOS 1.26 的固件使用 `ACPI0007` 设备。最终模拟仅在虚拟机副本中将 C000 改为该设备类型，并使用 `cpus=1` 匹配单 vCPU。实机 EFI 保留 PLUG-ALT 与 14 核配置，仍需核对所有核心上线。
+
+模拟中还出现过计时器路径异常，其中一次调用栈涉及 SMCProcessor，原因待查。先将 CPU 传感器移到 `--features sensors`，保留 VirtualSMC 和电池插件。另有 `IOUSBHostFamily` 找不到 `AppleUSBHostPlatformProperties` 的提示，随后虚拟 USB 键盘枚举成功。真机需验证两个 XHCI 控制器及安装过程中的持续读写。
 
 ## 阶段 2：日用硬件
 

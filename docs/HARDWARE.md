@@ -8,8 +8,8 @@
 
 | 硬件 | ID | 方案 | 状态 |
 |---|---|---|---|
-| UEFI 引导 | R2WET44W 1.26 | OpenCore 1.0.9 DEBUG、OpenCanopy | 虚拟 USB 盘已验证菜单可见及恢复项选择；T14p 实机首启待测 |
-| CPU 225H | | MADT 转换、CPUID 仿冒 | BIOS 1.26 的 14 组 APIC ID 与处理器 UID 对应关系已离线核对，待 Tahoe 实测。CPU 传感器（`sensors`）和满频（`hwp`）分别可选 |
+| UEFI 引导 | R2WET44W 1.26 | OpenCore 1.0.9 DEBUG、OpenCanopy | 25G450 虚拟 USB 盘进入内核后在 CPU 初始化时崩溃。单核对照另从 APFS 卷进入用户态，见[启动记录](ROADMAP.md#模拟启动记录)。真机首启待测 |
+| CPU 225H | | MADT 转换、CPUID 仿冒 | BIOS 1.26 的 14 组 APIC ID 与处理器 UID 已离线核对，ACPICA 模拟中 14 组 PRxx 与 CPxx 的 UID 一致。全部核心上线待 Tahoe 实测。CPU 传感器（`sensors`）和满频（`hwp`）分别可选 |
 | 核显 Arc 130T | `8086:7D51` | 安全版无加速；加速用 XeGfx | 首装用 UEFIGraphicsFB。加速版看门狗检查持续翻转，26.7.5 的加速兼容性与回退待实测 |
 | 屏幕 3072×1920 120 Hz | `LEN41E2` | 随核显；亮度用 PNLF 表 | 待加速后验证 |
 | NVMe | `1CC4:6C14` | 系统自带 | 已准备 |
@@ -21,7 +21,7 @@
 | 键盘 / 小红点 | `LEN0071` / `LEN0321` | VoodooPS2 | 已准备 |
 | 触控板 | `ELAN0676`，控制器 `8086:7778` | VoodooI2C 轮询、DSDT 补丁 | 已准备 |
 | 摄像头 | `30C9:00EC` 接口 0 | 预计系统自带 UVC 驱动可用 | 待测 |
-| USB | `8086:777D`、`8086:7EC0` | 首装用 USBToolBox 通用映射，定制映射为可选（`usbmap`） | 定制工具已离线检查内置设备 VID/PID、外部端口和每控制器 15 端口上限，需在本机生成并实测 |
+| USB | `8086:777D`、`8086:7EC0` | 首装用 USBToolBox 通用映射，定制映射为可选（`usbmap`） | 25G450 模拟中有 USB 依赖警告，真机须验证键鼠、安装盘和 SSD 同时在线。定制工具已离线检查 VID/PID、外部端口和每控制器 15 端口上限，需在本机生成并实测 |
 | 电池 / 热键 / 充电阈值 | `LEN0268` 及 EC | SMCBatteryManager、ECEnabler、BrightnessKeys；YogaSMC 默认关闭 | 电池已准备，热键待测 |
 | 睡眠 | 固件使用 S0ix | S0ixStandby、DeepIdleInputWake、`SSDT-SLEEP-T14P` | 可选（`sleep`），依赖显卡加速 |
 

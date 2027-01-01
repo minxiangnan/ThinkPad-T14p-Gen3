@@ -3,7 +3,7 @@
 联想 ThinkPad T14p Gen 3（Core Ultra 5 225H / Arc 130T）的 OpenCore 适配仓库。唯一目标是 **macOS Tahoe** 最新正式版（目前 26.7.5）日用可用，逐项修复。
 
 > [!WARNING]
-> **当前处于 v0.3 首次引导准备阶段，还没有在 T14p 上启动过。** 配置通过了 `ocvalidate` 和离线检查，这只说明格式正确，不说明能启动。“本机”一列是 Windows 实测采集，“状态”一列没有任何一项是 T14p 上的 macOS 实测结果。
+> **当前处于 v0.3 首次引导准备阶段，T14p 真机首启待测。** 安全版通过了 `ocvalidate` 和实机固件离线检查。Tahoe 26.7.5（25G450）在单核虚拟机中已启动恢复环境的 `launchd`。模拟条件和限制见[启动记录](docs/ROADMAP.md#模拟启动记录)。下表硬件信息来自 Windows 采集。
 
 ## 硬件与状态
 
@@ -60,7 +60,7 @@ T14p 的固件把 USB、触控板、声卡和网卡放在条件块里，后面�
    python3 tools/build_efi.py --acpi t14p-dump/acpi --smbios
    ```
 
-3. 按 [docs/INSTALL.md](docs/INSTALL.md) 制作 **外置 USB SSD** 并启动。
+3. 按[安装与回退](docs/INSTALL.md)制作 **32 GB 以上完整安装 U 盘**，把安全版 `dist/EFI` 复制到 U 盘的 EFI 分区。另接一块 128 GB 以上的外置 SSD 作为安装目标。
 
 构建脚本从各上游 Release 下载，逐个核对 SHA-256，用 OpenCore 自带的 `Sample.plist` 生成配置，最后运行 `ocvalidate`。直接使用的第三方驱动不放进仓库；需要自行编译的源码和成品在 [third_party/](third_party/README.md)。
 
