@@ -1,0 +1,209 @@
+﻿
+## ACPI tables
+DSDT 420655 bytes
+DBGP 52 bytes
+MCFG 60 bytes
+FACP 276 bytes
+APIC 856 bytes
+DMAR 152 bytes
+HPET 56 bytes
+FPDT 68 bytes
+DTPR 136 bytes
+TPM2 52 bytes
+ECDT 83 bytes
+LPIT 204 bytes
+WSMT 40 bytes
+DBG2 84 bytes
+NHLT 2400 bytes
+BATB 74 bytes
+SDEV 188 bytes
+PHAT 1932 bytes
+BGRT 56 bytes
+UEFI 118 bytes
+SSDT 1 908 bytes
+SSDT 2 1904 bytes
+SSDT 3 1531 bytes
+SSDT 4 427 bytes
+SSDT 5 916 bytes
+SSDT 6 7087 bytes
+SSDT 7 5664 bytes
+SSDT 8 4937 bytes
+SSDT 9 4027 bytes
+SSDT 10 15304 bytes
+SSDT 11 1435 bytes
+SSDT 12 4795 bytes
+SSDT 13 1114 bytes
+SSDT 14 70 bytes
+SSDT 15 9979 bytes
+SSDT 16 40170 bytes
+SSDT 17 31769 bytes
+SSDT 18 131 bytes
+SSDT 19 4823 bytes
+SSDT 20 20203 bytes
+SSDT 21 24130 bytes
+SSDT 22 4118 bytes
+SSDT 23 302 bytes
+SSDT 24 6342 bytes
+SSDT 25 10451 bytes
+SSDT 26 302 bytes
+
+## System
+Model 21RUA001CD / ThinkPad T14p Gen 3
+BIOS R2WET44W (1.26 )
+CPU Intel(R) Core(TM) Ultra 5 225H cores=14 threads=14
+
+## Devices (class | status | name | hardware ID | location)
+Battery | OK | Microsoft AC 适配器 | ACPI\VEN_ACPI&DEV_0003 | ACPI(_SB_)#ACPI(PC00)#ACPI(LPCB)#ACPI(EC__)#ACPI(AC__)
+Battery | OK | Microsoft ACPI 兼容的控制方法电池 | ACPI\VEN_PNP&DEV_0C0A | ACPI(_SB_)#ACPI(PC00)#ACPI(LPCB)#ACPI(EC__)#ACPI(BAT0)
+Biometric | OK | Synaptics UWP WBDI | USB\VID_06CB&PID_00F9&REV_0000 | 
+Bluetooth | OK | 英特尔(R) 无线 Bluetooth(R) | USB\VID_8087&PID_0037&REV_0000 | 
+Camera | OK | Integrated Camera | USB\VID_30C9&PID_00EC&REV_1011&MI_00 | 
+Camera | OK | Integrated IR Camera | USB\VID_30C9&PID_00EC&REV_1011&MI_02 | 
+ComputeAccelerator | OK | Intel(R) AI Boost | PCI\VEN_8086&DEV_7D1D&SUBSYS_512D17AA&REV_05 | PCIROOT(0)#PCI(0B00)
+Display | OK | Intel(R) Arc(TM) 130T GPU (48GB) | PCI\VEN_8086&DEV_7D51&SUBSYS_512D17AA&REV_03 | PCIROOT(0)#PCI(0200)
+HIDClass | OK | I2C HID 设备 | ACPI\VEN_ELAN&DEV_0676&REV_0005 | ACPI(_SB_)#ACPI(PC00)#ACPI(I2C0)#ACPI(TPD0)
+HIDClass | OK | Intel(R) HID Event Filter | ACPI\VEN_INTC&DEV_1070 | ACPI(_SB_)#ACPI(HIDD)
+HIDClass | OK | Microsoft Input Configuration Device | HID\VEN_ELAN&DEV_0676&REV_0005&Col04 | 
+HIDClass | OK | USB 输入设备 | USB\VID_2717&PID_5094&REV_0315&MI_00 | 
+HIDClass | OK | USB 输入设备 | USB\VID_2717&PID_5094&REV_0315&MI_01 | 
+HIDClass | OK | 符合 HID 标准的触摸板 | HID\VEN_ELAN&DEV_0676&REV_0005&Col03 | 
+HIDClass | OK | 符合 HID 标准的供应商定义设备 | HID\VEN_ELAN&DEV_0676&REV_0005&Col02 | 
+HIDClass | OK | 符合 HID 标准的供应商定义设备 | HID\VID_2717&PID_5094&REV_0315&MI_00&Col05 | 
+HIDClass | OK | 符合 HID 标准的供应商定义设备 | HID\VID_2717&PID_5094&REV_0315&MI_00&Col04 | 
+HIDClass | OK | 符合 HID 标准的系统控制器 | HID\VID_2717&PID_5094&REV_0315&MI_00&Col03 | 
+HIDClass | OK | 符合 HID 标准的系统控制器 | HID\INTC816&Col02 | 
+HIDClass | OK | 符合 HID 标准的用户控制设备 | HID\VID_2717&PID_5094&REV_0315&MI_00&Col02 | 
+Keyboard | OK | HID Keyboard Device | HID\VID_2717&PID_5094&REV_0315&MI_01 | 
+Keyboard | OK | HID Keyboard Device | HID\INTC816&Col01 | 
+Keyboard | OK | PS/2 标准键盘 | ACPI\VEN_LEN&DEV_0071 | ACPI(_SB_)#ACPI(PC00)#ACPI(LPCB)#ACPI(KBD_)
+MEDIA | OK | Intel® Smart Sound Technology for Bluetooth® LE Audio | INTELAUDIO\CTLR_DEV_7728&LINKTYPE_03&DEVTYPE_03&VEN_8086&DEV_AE33&SUBSYS_512D17AA&REV_0001 | 
+MEDIA | OK | Realtek(R) Audio | INTELAUDIO\FUNC_01&VEN_10EC&DEV_0257&SUBSYS_17AA512D&REV_1000 | 
+MEDIA | OK | 适用于蓝牙® 音频的英特尔® 智音技术 | INTELAUDIO\CTLR_DEV_7728&LINKTYPE_03&DEVTYPE_00&VEN_8086&DEV_AE30&SUBSYS_512D17AA&REV_0001 | 
+MEDIA | OK | 适用于数字麦克风的英特尔® 智音技术 | INTELAUDIO\CTLR_DEV_7728&LINKTYPE_02&DEVTYPE_00&VEN_8086&DEV_AE20&SUBSYS_512D17AA&REV_0001 | 
+Monitor | OK | Wide viewing angle & High density FlexView Display 3072x1920 | MONITOR\LEN41E2 | 
+Mouse | OK | HID-compliant mouse | HID\VEN_ELAN&DEV_0676&REV_0005&Col01 | 
+Mouse | OK | HID-compliant mouse | HID\VID_2717&PID_5094&REV_0315&MI_00&Col01 | 
+Mouse | OK | TrackPoint Device | ACPI\VEN_LEN&DEV_0321 | ACPI(_SB_)#ACPI(PC00)#ACPI(LPCB)#ACPI(MOU_)
+Net | Error | Intel(R) Ethernet Connection (24) I219-V | PCI\VEN_8086&DEV_57A1&SUBSYS_512B17AA&REV_00 | PCIROOT(0)#PCI(1F06)
+Net | OK | Intel(R) Wi-Fi 7 BE201 320MHz | PCI\VEN_8086&DEV_7740&SUBSYS_00E48086&REV_00 | PCIROOT(0)#PCI(1403)
+Processor | OK | Intel(R) Core(TM) Ultra 5 225H | ACPI\VEN_ACPI&DEV_0007 | ACPI(_SB_)#ACPI(PR10)
+Processor | OK | Intel(R) Core(TM) Ultra 5 225H | ACPI\VEN_ACPI&DEV_0007 | ACPI(_SB_)#ACPI(PR12)
+Processor | OK | Intel(R) Core(TM) Ultra 5 225H | ACPI\VEN_ACPI&DEV_0007 | ACPI(_SB_)#ACPI(PR13)
+Processor | OK | Intel(R) Core(TM) Ultra 5 225H | ACPI\VEN_ACPI&DEV_0007 | ACPI(_SB_)#ACPI(PR11)
+Processor | OK | Intel(R) Core(TM) Ultra 5 225H | ACPI\VEN_ACPI&DEV_0007 | ACPI(_SB_)#ACPI(PR04)
+Processor | OK | Intel(R) Core(TM) Ultra 5 225H | ACPI\VEN_ACPI&DEV_0007 | ACPI(_SB_)#ACPI(PR03)
+Processor | OK | Intel(R) Core(TM) Ultra 5 225H | ACPI\VEN_ACPI&DEV_0007 | ACPI(_SB_)#ACPI(PR08)
+Processor | OK | Intel(R) Core(TM) Ultra 5 225H | ACPI\VEN_ACPI&DEV_0007 | ACPI(_SB_)#ACPI(PR05)
+Processor | OK | Intel(R) Core(TM) Ultra 5 225H | ACPI\VEN_ACPI&DEV_0007 | ACPI(_SB_)#ACPI(PR07)
+Processor | OK | Intel(R) Core(TM) Ultra 5 225H | ACPI\VEN_ACPI&DEV_0007 | ACPI(_SB_)#ACPI(PR06)
+Processor | OK | Intel(R) Core(TM) Ultra 5 225H | ACPI\VEN_ACPI&DEV_0007 | ACPI(_SB_)#ACPI(PR00)
+Processor | OK | Intel(R) Core(TM) Ultra 5 225H | ACPI\VEN_ACPI&DEV_0007 | ACPI(_SB_)#ACPI(PR09)
+Processor | OK | Intel(R) Core(TM) Ultra 5 225H | ACPI\VEN_ACPI&DEV_0007 | ACPI(_SB_)#ACPI(PR02)
+Processor | OK | Intel(R) Core(TM) Ultra 5 225H | ACPI\VEN_ACPI&DEV_0007 | ACPI(_SB_)#ACPI(PR01)
+SCSIAdapter | OK | 标准 NVM Express 控制器 | PCI\VEN_1CC4&DEV_6C14&SUBSYS_6C141CC4&REV_03 | PCIROOT(0)#PCI(0600)#PCI(0000)
+SecurityDevices | OK | 受信任的平台模块 2.0 | ACPI\VEN_MSFT&DEV_0101 | ACPI(_SB_)#ACPI(TPM_)
+SoftwareComponent | OK | Intel(R) PPM Provisioning Package | SWC\VID8086_PPM_Provisioning_C0652_1.0 | 
+System | OK | ACPI 处理器聚合器 | ACPI\VEN_ACPI&DEV_000C | ACPI(_SB_)#ACPI(PAGD)
+System | OK | ACPI 电源按钮 | ACPI\VEN_PNP&DEV_0C0C | ACPI(_SB_)#ACPI(PWRB)
+System | OK | ACPI 风扇 | ACPI\VEN_PNP&DEV_0C0B | ACPI(_SB_)#ACPI(FAN0)
+System | OK | ACPI 盖子 | ACPI\VEN_PNP&DEV_0C0D | ACPI(_SB_)#ACPI(LID_)
+System | OK | ACPI 唤醒警报 | ACPI\VEN_ACPI&DEV_000E | ACPI(_SB_)#ACPI(PC00)#ACPI(AWAC)
+System | OK | ACPI 热区域 | ACPI\ThermalZone | ACPI(_SB_)#ACPI(THM0)
+System | OK | ACPI 睡眠按钮 | ACPI\VEN_PNP&DEV_0C0E | ACPI(_SB_)#ACPI(SLPB)
+System | OK | Intel (R) LPC Controller/eSPI Controller - 7702 | PCI\VEN_8086&DEV_7702&SUBSYS_512D17AA&REV_00 | PCIROOT(0)#PCI(1F00)
+System | OK | Intel (R) SMBus - 7722 | PCI\VEN_8086&DEV_7722&SUBSYS_512D17AA&REV_00 | PCIROOT(0)#PCI(1F04)
+System | OK | Intel (R) SPI (flash) controller - 7723 | PCI\VEN_8086&DEV_7723&SUBSYS_512D17AA&REV_00 | PCIROOT(0)#PCI(1F05)
+System | OK | Intel(R) GNA Scoring Accelerator module | PCI\VEN_8086&DEV_774C&SUBSYS_512D17AA&REV_00 | PCIROOT(0)#PCI(0800)
+System | OK | Intel(R) Innovation Platform Framework Generic Participant | ACPI\VEN_INTC&DEV_1062 | ACPI(_SB_)#ACPI(PC00)#ACPI(LPCB)#ACPI(EC__)#ACPI(SEN2)
+System | OK | Intel(R) Innovation Platform Framework Generic Participant | ACPI\VEN_INTC&DEV_1062 | ACPI(_SB_)#ACPI(PC00)#ACPI(LPCB)#ACPI(EC__)#ACPI(SEN1)
+System | OK | Intel(R) Innovation Platform Framework Generic Participant | ACPI\VEN_INTC&DEV_1062 | ACPI(_SB_)#ACPI(PC00)#ACPI(LPCB)#ACPI(EC__)#ACPI(SEN3)
+System | OK | Intel(R) Innovation Platform Framework Generic Participant | ACPI\VEN_INTC&DEV_1062 | ACPI(_SB_)#ACPI(PC00)#ACPI(LPCB)#ACPI(EC__)#ACPI(SEN5)
+System | OK | Intel(R) Innovation Platform Framework Generic Participant | ACPI\VEN_INTC&DEV_1062 | ACPI(_SB_)#ACPI(PC00)#ACPI(LPCB)#ACPI(EC__)#ACPI(SEN6)
+System | OK | Intel(R) Innovation Platform Framework Generic Participant | ACPI\VEN_INTC&DEV_1062 | ACPI(_SB_)#ACPI(PC00)#ACPI(LPCB)#ACPI(EC__)#ACPI(SEN4)
+System | OK | Intel(R) Innovation Platform Framework Manager | ACPI\VEN_INTC&DEV_1042 | ACPI(_SB_)#ACPI(IETM)
+System | OK | Intel(R) Innovation Platform Framework Processor Participant | PCI\VEN_8086&DEV_7D03&SUBSYS_512D17AA&REV_05 | PCIROOT(0)#PCI(0400)
+System | OK | Intel(R) Management Engine Interface #1 | PCI\VEN_8086&DEV_7770&SUBSYS_512D17AA&REV_00 | PCIROOT(0)#PCI(1600)
+System | OK | Intel(R) Platform Monitoring Technology (PMT) Driver | PCI\VEN_8086&DEV_7D0D&SUBSYS_512D17AA&REV_01 | PCIROOT(0)#PCI(0A00)
+System | OK | Intel(R) Power Engine Plug-in | ACPI\VEN_INT&DEV_33A1 | ACPI(_SB_)#ACPI(PEPD)
+System | OK | Intel(R) Serial IO GPIO Host Controller - INTC105E | ACPI\VEN_INTC&DEV_105E | ACPI(_SB_)#ACPI(GPI0)
+System | OK | Intel(R) Serial IO I2C Host Controller - 7778 | PCI\VEN_8086&DEV_7778&SUBSYS_512D17AA&REV_00 | PCIROOT(0)#PCI(1500)
+System | OK | Intel(R) Serial IO I2C Host Controller - 7779 | PCI\VEN_8086&DEV_7779&SUBSYS_512D17AA&REV_00 | PCIROOT(0)#PCI(1501)
+System | OK | Intel(R) TXT Authenticated Code Module | ACPI\VEN_INTC&DEV_1025 | ACPI(_SB_)#ACPI(ACM_)
+System | OK | Lenovo Fn and function keys | ACPI\VEN_LEN&DEV_0130 | ACPI(_SB_)#ACPI(PC00)#ACPI(LPCB)#ACPI(EC__)#ACPI(LHKF)
+System | OK | Lenovo Intelligent Thermal Solution | ACPI\VEN_LEN&DEV_0100 | ACPI(_SB_)#ACPI(PC00)#ACPI(LPCB)#ACPI(EC__)#ACPI(ITSD)
+System | OK | Lenovo PM Device | ACPI\VEN_LEN&DEV_0268 | ACPI(_SB_)#ACPI(PC00)#ACPI(LPCB)#ACPI(EC__)#ACPI(HKEY)
+System | OK | Lenovo Smart Standby | ACPI\VEN_LEN&DEV_0111 | ACPI(_SB_)#ACPI(PC00)#ACPI(LPCB)#ACPI(EC__)#ACPI(LSSD)
+System | OK | Microsoft ACPI 兼容的嵌入式控制器 | ACPI\VEN_PNP&DEV_0C09 | ACPI(_SB_)#ACPI(PC00)#ACPI(LPCB)#ACPI(EC__)
+System | OK | Microsoft Windows Management Interface for ACPI | ACPI\VEN_PNP&DEV_0C14 | ACPI(_SB_)#ACPI(WMI9)
+System | OK | Microsoft Windows Management Interface for ACPI | ACPI\VEN_PNP&DEV_0C14 | ACPI(_SB_)#ACPI(WMIT)
+System | OK | Microsoft Windows Management Interface for ACPI | ACPI\VEN_PNP&DEV_0C14 | ACPI(_SB_)#ACPI(WFDE)
+System | OK | Microsoft Windows Management Interface for ACPI | ACPI\VEN_PNP&DEV_0C14 | ACPI(_SB_)#ACPI(WMI5)
+System | OK | Microsoft Windows Management Interface for ACPI | ACPI\VEN_PNP&DEV_0C14 | ACPI(_SB_)#ACPI(WFTE)
+System | OK | Microsoft Windows Management Interface for ACPI | ACPI\VEN_PNP&DEV_0C14 | ACPI(_SB_)#ACPI(LTCS)
+System | OK | Microsoft Windows Management Interface for ACPI | ACPI\VEN_PNP&DEV_0C14 | ACPI(_SB_)#ACPI(WMI1)
+System | OK | Microsoft Windows Management Interface for ACPI | ACPI\VEN_PNP&DEV_0C14 | ACPI(_SB_)#ACPI(WMI8)
+System | OK | Microsoft Windows Management Interface for ACPI | ACPI\VEN_PNP&DEV_0C14 | ACPI(_SB_)#ACPI(WMI6)
+System | OK | Microsoft Windows Management Interface for ACPI | ACPI\VEN_PNP&DEV_0C14 | ACPI(_SB_)#ACPI(WMI7)
+System | OK | Microsoft Windows Management Interface for ACPI | ACPI\VEN_PNP&DEV_0C14 | ACPI(_SB_)#ACPI(WMI2)
+System | OK | Microsoft Windows Management Interface for ACPI | ACPI\VEN_PNP&DEV_0C14 | ACPI(_SB_)#ACPI(WMI3)
+System | OK | Microsoft Windows Management Interface for ACPI | ACPI\VEN_PNP&DEV_0C14 | ACPI(_SB_)#ACPI(WMI4)
+System | OK | PCI Express 根端口 | PCI\VEN_8086&DEV_7EC6&SUBSYS_512D17AA&REV_02 | PCIROOT(0)#PCI(0702)
+System | OK | PCI Express 根端口 | PCI\VEN_8086&DEV_7EC4&SUBSYS_512D17AA&REV_02 | PCIROOT(0)#PCI(0700)
+System | OK | PCI Express 根端口 | PCI\VEN_8086&DEV_7738&SUBSYS_512D17AA&REV_00 | PCIROOT(0)#PCI(1C00)
+System | OK | PCI Express 根端口 | PCI\VEN_8086&DEV_774D&SUBSYS_512D17AA&REV_00 | PCIROOT(0)#PCI(0600)
+System | OK | PCI Express 根复合体 | ACPI\VEN_PNP&DEV_0A08 | ACPI(_SB_)#ACPI(PC00)
+System | OK | PCI 标准 RAM 控制器 | PCI\VEN_8086&DEV_777F&SUBSYS_512D17AA&REV_00 | PCIROOT(0)#PCI(1402)
+System | OK | PCI 标准主机 CPU 桥 | PCI\VEN_8086&DEV_7D20&SUBSYS_512D17AA&REV_05 | PCIROOT(0)#PCI(0000)
+System | Error | Sunia SPB Peripheral Driver - LTCN0001 | ACPI\VEN_LTCN&DEV_0001 | ACPI(_SB_)#ACPI(PC00)#ACPI(I2C1)#ACPI(TCON)
+System | OK | 高精度事件计时器 | ACPI\VEN_PNP&DEV_0103 | ACPI(_SB_)#ACPI(PC00)#ACPI(LPCB)#ACPI(HPET)
+System | OK | 可编程中断控制器 | ACPI\VEN_PNP&DEV_0000 | ACPI(_SB_)#ACPI(PC00)#ACPI(LPCB)#ACPI(IPIC)
+System | OK | 母板资源 | ACPI\VEN_INTC&DEV_109F | ACPI(_SB_)#ACPI(PC00)#ACPI(LPCB)#ACPI(CWDT)
+System | OK | 母板资源 | ACPI\VEN_PNP&DEV_0C02 | ACPI(_SB_)#ACPI(ECLK)
+System | OK | 母板资源 | ACPI\VEN_PNP&DEV_0C02 | ACPI(_SB_)#ACPI(PC00)#ACPI(LPCB)#ACPI(SIO_)
+System | OK | 母板资源 | ACPI\VEN_PNP&DEV_0C02 | ACPI(_SB_)#ACPI(PC00)#ACPI(PDRC)
+System | OK | 母板资源 | ACPI\VEN_PNP&DEV_0C02 | ACPI(_SB_)#ACPI(PC00)#ACPI(LPCB)#ACPI(LDRC)
+System | OK | 母板资源 | ACPI\VEN_PNP&DEV_0C02 | ACPI(_SB_)#ACPI(IOTR)
+System | OK | 母板资源 | ACPI\VEN_PNP&DEV_0C02 | ACPI(_SB_)#ACPI(ICLK)
+System | OK | 母板资源 | ACPI\VEN_PNP&DEV_0C02 | ACPI(_SB_)#ACPI(URSC)
+System | OK | 通用总线 | ACPI\VEN_PNP&DEV_0A05 | ACPI(_SB_)#ACPI(PLDT)
+System | OK | 系统板 | ACPI\VEN_PNP&DEV_0C01 | ACPI(_SB_)#ACPI(MEM_)
+System | OK | 系统计时器 | ACPI\VEN_PNP&DEV_0100 | ACPI(_SB_)#ACPI(PC00)#ACPI(LPCB)#ACPI(TIMR)
+System | OK | 系统扬声器 | ACPI\VEN_PNP&DEV_0800 | ACPI(_SB_)#ACPI(PC00)#ACPI(LPCB)#ACPI(SPKR)
+System | OK | 英特尔® 智音技术 OED | INTELAUDIO\DSP_CTLR_DEV_7728&VEN_8086&DEV_0222&SUBSYS_512D17AA&REV_0000 | 
+System | OK | 英特尔® 智音技术总线 | PCI\VEN_8086&DEV_7728&SUBSYS_512D17AA&REV_00 | PCIROOT(0)#PCI(1F03)
+UCM | OK | UCM-UCSI ACPI 设备 | ACPI\VEN_USB&DEV_C000 | ACPI(_SB_)#ACPI(UBTC)
+USB | OK | Intel(R) USB 3.20 可扩展主机控制器 - 1.20 (Microsoft) | PCI\VEN_8086&DEV_777D&SUBSYS_512D17AA&REV_00 | PCIROOT(0)#PCI(1400)
+USB | OK | Intel(R) USB 3.20 可扩展主机控制器 - 1.20 (Microsoft) | PCI\VEN_8086&DEV_7EC0&SUBSYS_512D17AA&REV_02 | PCIROOT(0)#PCI(0D00)
+USB | OK | USB Composite Device | USB\VID_30C9&PID_00EC&REV_1011 | 
+USB | OK | USB Composite Device | USB\VID_2717&PID_5094&REV_0315 | 
+USB | OK | USB 根集线器(USB 3.0) | USB\ROOT_HUB30&VID8086&PID7EC0&REV0002 | 
+USB | OK | USB 根集线器(USB 3.0) | USB\ROOT_HUB30&VID8086&PID777D&REV0000 | 
+USB | OK | USB4(TM) 主机路由器 (Microsoft) | PCI\USB4_MS_CM | PCIROOT(0)#PCI(0D02)
+USB | OK | USB4(TM) 主机路由器 (Microsoft) | PCI\USB4_MS_CM | PCIROOT(0)#PCI(0D03)
+USB | OK | 通用 SuperSpeed USB 集线器 | USB\VID_05E3&PID_0626&REV_0656 | 
+USB | OK | 通用 USB 集线器 | USB\VID_05E3&PID_0610&REV_0656 | 
+USBDevice | OK | APP Mode | USB\VID_30C9&PID_00EC&REV_1011&MI_04 | 
+
+## BIOS settings (read only)
+WakeOnLAN,ACOnly
+WakeOnLANDock,Enable
+TrackPoint,Enable
+TouchPad,Enable
+FnCtrlKeySwap,Disable
+AdaptiveThermalManagementBattery,Balanced
+BIOSUpdateByEndUsers,Enable
+SecureRollBackPrevention,Enable
+VirtualizationTechnology,Enable
+VTdFeature,Enable
+EthernetLANAccess,Enable
+WirelessLANAccess,Enable
+ThunderboltAccess,Enable
+SecureBoot,Enable
+Allow3rdPartyUEFICA,Disable
+KernelDMAProtection,Enable
+ThinkShieldsecurewipe,Enable
+FoolProofFnCtrl,Enable
+
+## Encryption state
+C: ProtectionStatus=0
+D: ProtectionStatus=0
