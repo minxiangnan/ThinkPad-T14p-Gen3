@@ -337,8 +337,17 @@ static s32 e1000_reconfigure_k1_params(struct e1000_hw *hw)
 
     /* Wait for the interface the settle */
     usleep_range(1000, 1100);
-    if (hw->adapter->flags2 & FLAG2_DISABLE_K1)
-        return e1000_configure_k1_ich8lan(hw, false);
+    if (hw->adapter->flags2 & FLAG2_DISABLE_K1) {
+        u16 pm_reg = 0;
+
+        ret_val = e1000_configure_k1_ich8lan(hw, false);
+        if (e1e_rphy_locked(hw, HV_PM_CTRL, &pm_reg) == 0 &&
+            (pm_reg & HV_PM_CTRL_K1_ENABLE)) {
+            pm_reg &= ~HV_PM_CTRL_K1_ENABLE;
+            e1e_wphy_locked(hw, HV_PM_CTRL, pm_reg);
+        }
+        return ret_val;
+    }
 
     /* Change K1 exit timeout */
     ret_val = e1e_rphy_locked(hw, I217_PHY_TIMEOUTS_REG,
@@ -1564,6 +1573,8 @@ static s32 e1000_check_for_copper_link_ich8lan(struct e1000_hw *hw)
 			phy_reg &= ~I217_PLL_CLOCK_GATE_MASK;
 			if (speed == SPEED_100 || speed == SPEED_10)
 				phy_reg |= 0x3E8;
+			else if (hw->mac.type >= e1000_pch_mtp)
+				phy_reg |= 0x1D5;
 			else
 				phy_reg |= 0xFA;
 			e1e_wphy_locked(hw, I217_PLL_CLOCK_GATE_REG, phy_reg);
@@ -2984,6 +2995,15 @@ static s32 e1000_post_phy_reset_ich8lan(struct e1000_hw *hw)
 		break;
 	default:
 		break;
+	}
+
+	/* Switch Kumeran K1 from P0s to P1 before any PHY MDIO read after reset */
+	if (hw->mac.type >= e1000_pch_mtp) {
+		u32 fextnvm12 = er32(FEXTNVM12);
+		fextnvm12 &= ~E1000_FEXTNVM12_PHYPD_CTRL_MASK;
+		fextnvm12 |= E1000_FEXTNVM12_PHYPD_CTRL_P1;
+		ew32(FEXTNVM12, fextnvm12);
+		usleep_range(1000, 1100);
 	}
 
 	/* Clear the host wakeup bit after lcd reset */
@@ -4930,6 +4950,18 @@ static s32 e1000_init_hw_ich8lan(struct e1000_hw *hw)
 
 	e1000_initialize_hw_bits_ich8lan(hw);
 
+	if (hw->mac.type >= e1000_pch_mtp) {
+		ret_val = hw->phy.ops.acquire(hw);
+		if (ret_val) {
+			e_dbg("Failed to acquire PHY for K1 reconfigure\n");
+		} else {
+			ret_val = e1000_reconfigure_k1_params(hw);
+			hw->phy.ops.release(hw);
+			if (ret_val)
+				e_dbg("Failed to reconfigure K1 parameters\n");
+		}
+	}
+
 	/* Initialize identification LED */
 	ret_val = mac->ops.id_led_init(hw);
 	/* An error is not fatal and we should not stop init due to this */
@@ -4982,6 +5014,12 @@ static s32 e1000_init_hw_ich8lan(struct e1000_hw *hw)
 	else
 		snoop = (u32)~(PCIE_NO_SNOOP_ALL);
 	e1000e_set_pcie_no_snoop(hw, snoop);
+
+	if (mac->type >= e1000_pch_tgp) {
+		u32 fflt_dbg = er32(FFLT_DBG);
+		fflt_dbg |= E1000_FFLT_DBG_DONT_GATE_WAKE_DMA_CLK;
+		ew32(FFLT_DBG, fflt_dbg);
+	}
 
 	ctrl_ext = er32(CTRL_EXT);
 	ctrl_ext |= E1000_CTRL_EXT_RO_DIS;

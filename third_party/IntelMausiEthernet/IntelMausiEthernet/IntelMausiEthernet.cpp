@@ -20,6 +20,7 @@
 
 
 #include "IntelMausiEthernet.h"
+#include <pexpert/pexpert.h>
 
 #pragma mark --- function prototypes ---
 
@@ -197,6 +198,18 @@ bool IntelMausi::init(OSDictionary *properties)
         promiscusMode = false;
         multicastMode = false;
         linkUp = false;
+        linkProbeAsleep = false;
+        linkInterruptCount = 0;
+        lastInitHwErr = 0;
+        lastPostResetErr = 0;
+        lastPostEnableErr = 0;
+        pmSleepCount = 0;
+        pmWakeCount = 0;
+        lastPreSleepPMCSR = 0;
+        lastPostWakePMCSR = 0;
+        s0ixEntered = false;
+        s0ixEntryCount = 0;
+        s0ixExitCount = 0;
         polling = false;
         forceReset = false;
         eeeMode = 0;
@@ -518,6 +531,7 @@ IOReturn IntelMausi::enable(IONetworkInterface *netif)
 
     result = kIOReturnSuccess;
     
+    scheduleLinkProbe();
     DebugLog("enable() <===\n");
     
 done:
@@ -1337,11 +1351,85 @@ UInt32 IntelMausi::rxInterrupt(IONetworkInterface *interface, uint32_t maxCount,
     return goodPkts;
 }
 
-void IntelMausi::checkLinkStatus()
+// The I219-V (24) can miss the first link-change interrupt after enable.
+void IntelMausi::scheduleLinkProbe()
+{
+    if (pciDeviceData.device == E1000_DEV_ID_PCH_ARL_I219_V24 &&
+        isEnabled && !linkProbeAsleep && !linkUp)
+        timerSource->setTimeoutMS(3000);
+}
+
+void IntelMausi::publishI219Diagnostics(UInt32 fextnvm12)
+{
+    UInt32 kmrnK1 = 0xFFFFFFFF;
+    if (adapterData.hw.phy.ops.acquire &&
+        adapterData.hw.phy.ops.acquire(&adapterData.hw) == 0) {
+        u16 kmrnVal = 0;
+        if (e1000e_read_kmrn_reg_locked(&adapterData.hw,
+                E1000_KMRNCTRLSTA_K1_CONFIG, &kmrnVal) == 0)
+            kmrnK1 = kmrnVal;
+        adapterData.hw.phy.ops.release(&adapterData.hw);
+    }
+    setProperty("I219CTRL", (UInt64)intelReadMem32(E1000_CTRL), 32);
+    setProperty("I219FEXTNVM12", (UInt64)fextnvm12, 32);
+    setProperty("I219FEXTNVM6", (UInt64)intelReadMem32(E1000_FEXTNVM6), 32);
+    setProperty("I219CTRLEXT", (UInt64)intelReadMem32(E1000_CTRL_EXT), 32);
+    setProperty("I219EXTCNF", (UInt64)intelReadMem32(E1000_EXTCNF_CTRL), 32);
+    setProperty("I219FWSM", (UInt64)intelReadMem32(E1000_FWSM), 32);
+    setProperty("I219MDIC", (UInt64)intelReadMem32(E1000_MDIC), 32);
+    setProperty("I219PHYId", (UInt64)adapterData.hw.phy.id, 32);
+    setProperty("I219PHYType", (UInt64)(UInt32)adapterData.hw.phy.type, 32);
+    setProperty("I219InitHwErr", (UInt64)(UInt32)lastInitHwErr, 32);
+    setProperty("I219PostResetErr", (UInt64)(UInt32)lastPostResetErr, 32);
+    setProperty("I219PostEnableErr", (UInt64)(UInt32)lastPostEnableErr, 32);
+    setProperty("I219KmrnK1", (UInt64)kmrnK1, 32);
+}
+
+void IntelMausi::probeDisconnectedLink()
+{
+    if (pciDeviceData.device != E1000_DEV_ID_PCH_ARL_I219_V24 ||
+        !isEnabled || linkProbeAsleep)
+        return;
+
+    UInt32 macStatus = intelReadMem32(E1000_STATUS);
+    if (macStatus != 0xffffffff) {
+        bool carrier = false;
+        UInt32 fextnvm12 = intelReadMem32(E1000_FEXTNVM12);
+        UInt32 ctrlExt = intelReadMem32(E1000_CTRL_EXT);
+        s32 err = e1000e_phy_has_link_generic(&adapterData.hw, 1, 0, &carrier);
+        if (err == -E1000_ERR_PHY &&
+            ((ctrlExt & E1000_CTRL_EXT_DRV_LOAD) == 0 ||
+             (fextnvm12 & E1000_FEXTNVM12_PHYPD_CTRL_MASK) != E1000_FEXTNVM12_PHYPD_CTRL_P1)) {
+            if ((ctrlExt & E1000_CTRL_EXT_DRV_LOAD) == 0) {
+                e1000e_get_hw_control(&adapterData);
+                setProperty("I219DrvLoadRestored", true);
+            }
+            if ((fextnvm12 & E1000_FEXTNVM12_PHYPD_CTRL_MASK) != E1000_FEXTNVM12_PHYPD_CTRL_P1) {
+                fextnvm12 &= ~E1000_FEXTNVM12_PHYPD_CTRL_MASK;
+                fextnvm12 |= E1000_FEXTNVM12_PHYPD_CTRL_P1;
+                intelWriteMem32(E1000_FEXTNVM12, fextnvm12);
+                IODelay(1100);
+                fextnvm12 = intelReadMem32(E1000_FEXTNVM12);
+            }
+            err = e1000e_phy_has_link_generic(&adapterData.hw, 1, 0, &carrier);
+        }
+        setProperty("I219MACStatus", (UInt64)macStatus, 32);
+        publishI219Diagnostics(fextnvm12);
+        setProperty("I219PHYReadError", (UInt64)(UInt32)err, 32);
+        setProperty("I219PHYCarrier", !err && carrier);
+        if ((macStatus & E1000_STATUS_LU) || (!err && carrier))
+            checkLinkStatus(false);
+    }
+    scheduleLinkProbe();
+}
+
+void IntelMausi::checkLinkStatus(bool fromInterrupt)
 {
 	struct e1000_hw *hw = &adapterData.hw;
     bool link;
     
+    if (fromInterrupt && pciDeviceData.device == E1000_DEV_ID_PCH_ARL_I219_V24)
+        setProperty("I219LinkInterrupts", (UInt64)++linkInterruptCount, 32);
     hw->mac.get_link_status = true;
 
     /* ICH8 workaround-- Call gig speed drop workaround on cable
@@ -1694,6 +1782,7 @@ void IntelMausi::setLinkDown()
     clear_bit(__E1000_DOWN, &adapterData.state);
 	intelEnableIRQ(intrMask);
 
+    scheduleLinkProbe();
     IOLog("Link down on en%u\n", netif->getUnitNumber());
 }
 
@@ -1778,6 +1867,19 @@ bool IntelMausi::intelStart()
 
     adapterData.flags2 |= (FLAG2_CRC_STRIPPING | FLAG2_DFLT_CRC_STRIPPING);
     adapterData.flags |= FLAG_READ_ONLY_NVM;
+    if (pciDeviceData.device == E1000_DEV_ID_PCH_ARL_I219_V24) {
+        UInt32 keepK1 = 0;
+        if (!PE_parse_boot_argn("-i219-keepk1", &keepK1, sizeof(keepK1))) {
+            adapterData.flags2 |= FLAG2_DISABLE_K1;
+            IOLog("I219-V24: K1 disabled by default (pass -i219-keepk1 to override).\n");
+        }
+    } else if (hw->mac.type >= e1000_pch_mtp) {
+        UInt32 noK1 = 0;
+        if (PE_parse_boot_argn("-i219-nok1", &noK1, sizeof(noK1))) {
+            adapterData.flags2 |= FLAG2_DISABLE_K1;
+            IOLog("I219-V: K1 disabled via -i219-nok1 boot-arg.\n");
+        }
+    }
     
     if (adapterData.flags2 & FLAG2_HAS_EEE)
         hw->dev_spec.ich8lan.eee_disable = false;
@@ -1893,8 +1995,13 @@ bool IntelMausi::intelStart()
 	adapterData.wol = adapterData.eeprom_wol;
     
 	/* make sure adapter isn't asleep if manageability is enabled */
-	if (adapterData.wol || (adapterData.flags & FLAG_MNG_PT_ENABLED) || (hw->mac.ops.check_mng_mode(hw)))
+	if (pciDeviceData.device == E1000_DEV_ID_PCH_ARL_I219_V24) {
+		setProperty("I219InitWol", (UInt64)adapterData.wol, 32);
+		setProperty("I219InitMng", (bool)((adapterData.flags & FLAG_MNG_PT_ENABLED) != 0));
+		setProperty("I219CheckMngMode", (bool)(hw->mac.ops.check_mng_mode(hw) != 0));
+	} else if (adapterData.wol || (adapterData.flags & FLAG_MNG_PT_ENABLED) || (hw->mac.ops.check_mng_mode(hw))) {
         pciDevice->enablePCIPowerManagement(kPCIPMCSPowerStateD0);
+    }
     
 	/* save off EEPROM version number */
 	rval = e1000_read_nvm(hw, 5, 1, &adapterData.eeprom_vers);
@@ -1905,6 +2012,10 @@ bool IntelMausi::intelStart()
 	}
 	/* reset the hardware with the new settings */
 	intelReset(&adapterData);
+	if (pciDeviceData.device == E1000_DEV_ID_PCH_ARL_I219_V24) {
+		setProperty("I219MACStatus", (UInt64)intelReadMem32(E1000_STATUS), 32);
+		publishI219Diagnostics(intelReadMem32(E1000_FEXTNVM12));
+	}
     
 	/* Let the f/w know that the h/w is now under the control of the driver
      * even in case the device has AMT in order to avoid problems after wakeup.
@@ -1938,7 +2049,7 @@ void IntelMausi::timerAction(IOTimerEventSource *timer)
     struct e1000_hw *hw = &adapterData.hw;
 
     if (!linkUp) {
-        DebugLog("Timer fired while link down.\n");
+        probeDisconnectedLink();
         goto done;
     }
     intelUpdateAdaptive(&adapterData.hw);

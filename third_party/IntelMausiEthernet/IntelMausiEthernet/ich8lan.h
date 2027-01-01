@@ -337,4 +337,10 @@ s32 e1000_read_emi_reg_locked(struct e1000_hw *hw, u16 addr, u16 *data);
 s32 e1000_write_emi_reg_locked(struct e1000_hw *hw, u16 addr, u16 data);
 s32 e1000_set_eee_pchlan(struct e1000_hw *hw);
 s32 e1000_enable_ulp_lpt_lp(struct e1000_hw *hw, bool to_sx);
+#ifndef E1000_FFLT_DBG_DONT_GATE_WAKE_DMA_CLK
+#define E1000_FFLT_DBG_DONT_GATE_WAKE_DMA_CLK	0x1000
+#endif
+#ifndef HV_PM_CTRL_K1_CLK_REQ
+#define HV_PM_CTRL_K1_CLK_REQ			0x0200
+#endif
 #endif /* _E1000E_ICH8LAN_H_ */

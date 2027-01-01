@@ -3,8 +3,8 @@
 #
 # 背景：上游最新发行版 3.0.1 不认识 57A1；源码 3.1.0（b50f9d2）已经加入，但作者还没有发布成品。
 # 用法：tools/build_mausi.sh            在 macOS 上运行，只需要 Command Line Tools，不需要完整 Xcode。
-# 源码：third_party/IntelMausiEthernet/（原样收录上游提交 b50f9d2，来源和改动记录见 third_party/README.md）。
-# 输出：third_party/prebuilt/IntelMausiEthernet-3.1.0-b50f9d2.zip（build_efi.py 会按 sources.json 里的 SHA-256 校验它）。
+# 源码：third_party/IntelMausiEthernet/（上游提交 b50f9d2 + 57A1 专用补丁，改动记录见 third_party/README.md）。
+# 输出：third_party/prebuilt/IntelMausiEthernet-3.1.0-b50f9d2-57a1.zip（build_efi.py 会按 sources.json 里的 SHA-256 校验它）。
 # 注意：重新编译后哈希会变化，必须同步更新 tools/sources.json。
 set -euo pipefail
 
@@ -17,7 +17,7 @@ ID=com.insanelymac.IntelMausiEthernet
 
 mkdir -p "$WORK"
 [ -d "$WORK/sdk/.git" ] || git clone -q https://github.com/acidanthera/MacKernelSDK "$WORK/sdk"
-git -C "$WORK/sdk" checkout -q "$SDK_REV"
+[ "$(git -C "$WORK/sdk" rev-parse HEAD)" = "$SDK_REV" ] || git -C "$WORK/sdk" checkout -q "$SDK_REV"
 [ "$(git -C "$WORK/sdk" rev-parse HEAD)" = "$SDK_REV" ]
 
 S="$ROOT/third_party/IntelMausiEthernet/IntelMausiEthernet" O="$WORK/obj"
@@ -65,7 +65,7 @@ plutil -lint -s "$K/Contents/Info.plist"
 cp "$S/gpl.txt" "$K/Contents/gpl.txt"
 
 mkdir -p "$ROOT/third_party/prebuilt"
-OUT="$ROOT/third_party/prebuilt/IntelMausiEthernet-$VERSION-b50f9d2.zip"
+OUT="$ROOT/third_party/prebuilt/IntelMausiEthernet-$VERSION-b50f9d2-57a1.zip"
 rm -f "$OUT"
 # 固定时间戳并去掉额外属性，让同一工具链的两次编译得到相同压缩包。
 find "$K" -exec touch -t 202601010000 {} +

@@ -112,7 +112,13 @@ void IntelMausi::initPCIPowerManagment(IOPCIDevice *provider, const struct e1000
     } else {
         IOLog("PCI power management unsupported.\n");
     }
-    provider->enablePCIPowerManagement();
+    if (pciDeviceData.device == E1000_DEV_ID_PCH_ARL_I219_V24) {
+        IOReturn pmRet = provider->enablePCIPowerManagement(kPCIPMCSPowerStateD3);
+        setProperty("I219PciPmEnableRet", (UInt64)(UInt32)pmRet, 32);
+        IOLog("I219-V24: enablePCIPowerManagement(D3) -> 0x%x\n", pmRet);
+    } else {
+        provider->enablePCIPowerManagement();
+    }
     
     /* Get PCIe link information. */
     if (provider->findPCICapability(kIOPCIPCIExpressCapability, &pcieCapOffset)) {
@@ -152,7 +158,8 @@ IOReturn IntelMausi::setPowerStateWakeAction(OSObject *owner, void *arg1, void *
         dev = ethCtlr->pciDevice;
         offset = ethCtlr->pciPMCtrlOffset;
         
-        val16 = dev->extendedConfigRead16(offset);
+        UInt16 rawPmcsr = dev->extendedConfigRead16(offset);
+        val16 = rawPmcsr;
         
         val16 &= ~(kPCIPMCSPowerStateMask | kPCIPMCSPMEStatus | kPCIPMCSPMEEnable);
         val16 |= kPCIPMCSPowerStateD0;
@@ -161,6 +168,26 @@ IOReturn IntelMausi::setPowerStateWakeAction(OSObject *owner, void *arg1, void *
         
         /* Restore the PCI Command register. */
         ethCtlr->intelEnablePCIDevice(dev);
+        if (ethCtlr->pciDeviceData.device == E1000_DEV_ID_PCH_ARL_I219_V24) {
+            if (ethCtlr->s0ixEntered) {
+                ethCtlr->intelS0ixExitFlow(&ethCtlr->adapterData);
+                ethCtlr->s0ixEntered = false;
+                ethCtlr->s0ixExitCount++;
+            }
+            ethCtlr->pmWakeCount++;
+            ethCtlr->lastPostWakePMCSR = rawPmcsr;
+            ethCtlr->setProperty("I219SleepCount", (UInt64)ethCtlr->pmSleepCount, 32);
+            ethCtlr->setProperty("I219WakeCount", (UInt64)ethCtlr->pmWakeCount, 32);
+            ethCtlr->setProperty("I219PreSleepPMCSR", (UInt64)ethCtlr->lastPreSleepPMCSR, 32);
+            ethCtlr->setProperty("I219PostWakePMCSR", (UInt64)ethCtlr->lastPostWakePMCSR, 32);
+            ethCtlr->setProperty("I219S0ixEntryCount", (UInt64)ethCtlr->s0ixEntryCount, 32);
+            ethCtlr->setProperty("I219S0ixExitCount", (UInt64)ethCtlr->s0ixExitCount, 32);
+            ethCtlr->linkProbeAsleep = false;
+            if (ethCtlr->isEnabled && ethCtlr->linkUp)
+                ethCtlr->timerSource->setTimeoutMS(kTimeoutMS);
+            else
+                ethCtlr->scheduleLinkProbe();
+        }
     }
     return kIOReturnSuccess;
 }
@@ -176,10 +203,30 @@ IOReturn IntelMausi::setPowerStateSleepAction(OSObject *owner, void *arg1, void 
         dev = ethCtlr->pciDevice;
         offset = ethCtlr->pciPMCtrlOffset;
         
-        val16 = dev->extendedConfigRead16(offset);
+        UInt16 rawPmcsr = dev->extendedConfigRead16(offset);
+        val16 = rawPmcsr;
         
         val16 &= ~(kPCIPMCSPowerStateMask | kPCIPMCSPMEStatus | kPCIPMCSPMEEnable);
         
+        if (ethCtlr->pciDeviceData.device == E1000_DEV_ID_PCH_ARL_I219_V24) {
+            ethCtlr->linkProbeAsleep = true;
+            if (ethCtlr->timerSource)
+                ethCtlr->timerSource->cancelTimeout();
+            ethCtlr->pmSleepCount++;
+            ethCtlr->lastPreSleepPMCSR = rawPmcsr;
+            if (!ethCtlr->wolActive) {
+                UInt16 cmdReg = dev->extendedConfigRead16(kIOPCIConfigCommand);
+                if (!(cmdReg & kIOPCICommandMemorySpace))
+                    dev->extendedConfigWrite16(kIOPCIConfigCommand, cmdReg | kIOPCICommandMemorySpace);
+                e1000e_release_hw_control(&ethCtlr->adapterData);
+                ethCtlr->intelS0ixEntryFlow(&ethCtlr->adapterData);
+                UInt16 cmdAfter = dev->extendedConfigRead16(kIOPCIConfigCommand);
+                dev->extendedConfigWrite16(kIOPCIConfigCommand, cmdAfter & ~kIOPCICommandBusMaster);
+                ethCtlr->s0ixEntered = true;
+                ethCtlr->s0ixEntryCount++;
+                return kIOReturnSuccess;
+            }
+        }
         if (ethCtlr->wolActive)
             val16 |= (kPCIPMCSPMEStatus | kPCIPMCSPMEEnable | kPCIPMCSPowerStateD3);
         else
@@ -258,15 +305,22 @@ void IntelMausi::intelEnable()
     
     intelSetupAdvForMedium(selectedMedium);
 
-    e1000_phy_hw_reset(hw);
-    
-    if (hw->mac.type >= e1000_pch2lan)
-		e1000_resume_workarounds_pchlan(hw);
-    
-    e1000e_power_up_phy(&adapterData);
-    
-    intelReset(&adapterData);
-    
+    if (hw->mac.type >= e1000_pch_mtp) {
+        if (adapterData.flags & FLAG_HAS_AMT)
+            e1000e_get_hw_control(&adapterData);
+        intelReset(&adapterData);
+        e1000e_power_up_phy(&adapterData);
+    } else {
+        e1000_phy_hw_reset(hw);
+
+        if (hw->mac.type >= e1000_pch2lan)
+            e1000_resume_workarounds_pchlan(hw);
+
+        e1000e_power_up_phy(&adapterData);
+
+        intelReset(&adapterData);
+    }
+
 #if DISABLED_CODE
     
 	/* DMA latency requirement to workaround jumbo issue */
@@ -281,7 +335,13 @@ void IntelMausi::intelEnable()
 	clear_bit(__E1000_DOWN, &adapterData.state);
     
 	intelEnableIRQ(intrMask);
-    
+
+	if (pciDeviceData.device == E1000_DEV_ID_PCH_ARL_I219_V24) {
+		bool dummy = false;
+		lastPostEnableErr = e1000e_phy_has_link_generic(hw, 1, 0, &dummy);
+		publishI219Diagnostics(intelReadMem32(E1000_FEXTNVM12));
+	}
+
 	hw->mac.get_link_status = true;
 }
 
@@ -352,8 +412,8 @@ void IntelMausi::intelDisable()
         intelWriteMem32(E1000_WUFC, 0);
         intelPowerDownPhy(&adapterData);
 
-        /* ULP seems to cause trouble on I218LM3 and I218V3. Enable it only for I219V/LM. */
-        if (hw->mac.type >= e1000_pch_spt) {
+        /* ULP SMBus mode breaks Kumeran PHY access on MTP/ARL/LNP/PTP and newer. */
+        if (hw->mac.type >= e1000_pch_spt && hw->mac.type < e1000_pch_mtp) {
             if (!(wufc & (E1000_WUFC_EX | E1000_WUFC_MC | E1000_WUFC_BC)))
             /* ULP does not support wake from unicast, multicast
              * or broadcast.
@@ -872,11 +932,15 @@ void IntelMausi::intelReset(struct e1000_adapter *adapter)
 
 	/* Allow time for pending master requests to run */
 	mac->ops.reset_hw(hw);
-    
+
+	if (adapter->flags & FLAG_HAS_AMT)
+		e1000e_get_hw_control(adapter);
+
 	intelWriteMem32(E1000_WUC, 0);
     
-	if (mac->ops.init_hw(hw))
-		IOLog("Hardware Error.\n");
+	lastInitHwErr = mac->ops.init_hw(hw);
+	if (lastInitHwErr)
+		IOLog("Hardware Error (%d).\n", lastInitHwErr);
     
 	//e1000_update_mng_vlan(adapter);
     
@@ -926,7 +990,7 @@ void IntelMausi::intelReset(struct e1000_adapter *adapter)
 		phy_data &= ~IGP02E1000_PM_SPD;
 		e1e_wphy(hw, IGP02E1000_PHY_POWER_MGMT, phy_data);
 	}
-    if (hw->mac.type >= e1000_pch_spt /* && adapter->int_mode == 0 */) {
+    if (hw->mac.type >= e1000_pch_spt && hw->mac.type < e1000_pch_mtp /* && adapter->int_mode == 0 */) {
         u32 reg;
 
         /* Fextnvm7 @ 0xe4[2] = 1 */
@@ -938,6 +1002,10 @@ void IntelMausi::intelReset(struct e1000_adapter *adapter)
         reg |= E1000_FEXTNVM9_IOSFSB_CLKGATE_DIS |
                E1000_FEXTNVM9_IOSFSB_CLKREQ_DIS;
         ew32(FEXTNVM9, reg);
+    }
+    if (pciDeviceData.device == E1000_DEV_ID_PCH_ARL_I219_V24) {
+        bool dummy = false;
+        lastPostResetErr = e1000e_phy_has_link_generic(hw, 1, 0, &dummy);
     }
 }
 
@@ -1149,6 +1217,7 @@ void IntelMausi::intelRestart()
 	intelEnableIRQ(intrMask);
         
 	adapterData.hw.mac.get_link_status = true;
+    scheduleLinkProbe();
 }
 
 void IntelMausi::intelInitTxRing()
@@ -1795,5 +1864,240 @@ done:
     return error;
 }
 
+void IntelMausi::intelS0ixEntryFlow(struct e1000_adapter *adapter)
+{
+    struct e1000_hw *hw = &adapter->hw;
+    u32 mac_data;
+    u16 phy_data = 0;
 
+    if ((er32(FWSM) & E1000_ICH_FWSM_FW_VALID) &&
+        hw->mac.type >= e1000_pch_adp) {
+        /* Request ME configure the device for S0ix */
+        mac_data = er32(H2ME);
+        mac_data |= E1000_H2ME_START_DPG;
+        mac_data &= ~E1000_H2ME_EXIT_DPG;
+        ew32(H2ME, mac_data);
+    } else {
+        /* Request driver configure the device to S0ix */
+        /* Disable the periodic inband message,
+         * don't request PCIe clock in K1 page770_17[10:9] = 10b
+         */
+        if (e1e_rphy(hw, HV_PM_CTRL, &phy_data) == 0) {
+            phy_data &= ~HV_PM_CTRL_K1_CLK_REQ;
+            phy_data |= (1U << 10);
+            e1e_wphy(hw, HV_PM_CTRL, phy_data);
+        }
 
+        /* Make sure we don't exit K1 every time a new packet arrives
+         * 772_29[5] = 1 CS_Mode_Stay_In_K1
+         */
+        if (e1e_rphy(hw, I217_CGFREG, &phy_data) == 0) {
+            phy_data |= (1U << 5);
+            e1e_wphy(hw, I217_CGFREG, phy_data);
+        }
+
+        /* Change the MAC/PHY interface to SMBus
+         * Force the SMBus in PHY page769_23[0] = 1
+         * Force the SMBus in MAC CTRL_EXT[11] = 1
+         */
+        if (e1e_rphy(hw, CV_SMB_CTRL, &phy_data) == 0) {
+            phy_data |= CV_SMB_CTRL_FORCE_SMBUS;
+            e1e_wphy(hw, CV_SMB_CTRL, phy_data);
+        }
+        mac_data = er32(CTRL_EXT);
+        mac_data |= E1000_CTRL_EXT_FORCE_SMBUS;
+        ew32(CTRL_EXT, mac_data);
+
+        /* DFT control: PHY bit: page769_20[0] = 1
+         * page769_20[7] - PHY PLL stop
+         * page769_20[8] - PHY go to the electrical idle
+         * page769_20[9] - PHY serdes disable
+         * Gate PPW via EXTCNF_CTRL - set 0x0F00[7] = 1
+         */
+        if (e1e_rphy(hw, I82579_DFT_CTRL, &phy_data) == 0) {
+            phy_data |= (1U << 0) | (1U << 7) | (1U << 8) | (1U << 9);
+            e1e_wphy(hw, I82579_DFT_CTRL, phy_data);
+        }
+
+        mac_data = er32(EXTCNF_CTRL);
+        mac_data |= E1000_EXTCNF_CTRL_GATE_PHY_CFG;
+        ew32(EXTCNF_CTRL, mac_data);
+
+        /* Disable disconnected cable conditioning for Power Gating */
+        mac_data = er32(DPGFR);
+        mac_data |= (1U << 2);
+        ew32(DPGFR, mac_data);
+
+        /* Enable the Dynamic Clock Gating in the DMA and MAC */
+        mac_data = er32(CTRL_EXT);
+        mac_data |= E1000_CTRL_EXT_DMA_DYN_CLK_EN;
+        ew32(CTRL_EXT, mac_data);
+    }
+
+    /* Enable the Dynamic Power Gating in the MAC */
+    mac_data = er32(FEXTNVM7);
+    mac_data |= (1U << 22);
+    ew32(FEXTNVM7, mac_data);
+
+    /* Don't wake from dynamic Power Gating with clock request */
+    mac_data = er32(FEXTNVM12);
+    mac_data |= (1U << 12);
+    ew32(FEXTNVM12, mac_data);
+
+    /* Ungate PGCB clock */
+    mac_data = er32(FEXTNVM9);
+    mac_data &= ~(1U << 28);
+    ew32(FEXTNVM9, mac_data);
+
+    /* Enable K1 off to enable mPHY Power Gating */
+    mac_data = er32(FEXTNVM6);
+    mac_data |= (1U << 31);
+    ew32(FEXTNVM6, mac_data);
+
+    /* Enable mPHY power gating for any link and speed */
+    mac_data = er32(FEXTNVM8);
+    mac_data |= (1U << 9);
+    ew32(FEXTNVM8, mac_data);
+
+    /* No MAC DPG gating SLP_S0 in modern standby
+     * Switch the logic of the lanphypc to use PMC counter
+     */
+    mac_data = er32(FEXTNVM5);
+    mac_data |= (1U << 7);
+    ew32(FEXTNVM5, mac_data);
+
+    /* Disable the time synchronization clock */
+    mac_data = er32(FEXTNVM7);
+    mac_data |= (1U << 31);
+    mac_data &= ~(1U << 0);
+    ew32(FEXTNVM7, mac_data);
+
+    /* Dynamic Power Gating Enable */
+    mac_data = er32(CTRL_EXT);
+    mac_data |= (1U << 3);
+    ew32(CTRL_EXT, mac_data);
+
+    /* Check MAC Tx/Rx packet buffer pointers.
+     * Reset MAC Tx/Rx packet buffer pointers to suppress any
+     * pending traffic indication that would prevent power gating.
+     */
+    if (er32(TDFH)) ew32(TDFH, 0);
+    if (er32(TDFT)) ew32(TDFT, 0);
+    if (er32(TDFHS)) ew32(TDFHS, 0);
+    if (er32(TDFTS)) ew32(TDFTS, 0);
+    if (er32(TDFPC)) ew32(TDFPC, 0);
+    if (er32(RDFH)) ew32(RDFH, 0);
+    if (er32(RDFT)) ew32(RDFT, 0);
+    if (er32(RDFHS)) ew32(RDFHS, 0);
+    if (er32(RDFTS)) ew32(RDFTS, 0);
+    if (er32(RDFPC)) ew32(RDFPC, 0);
+}
+
+void IntelMausi::intelS0ixExitFlow(struct e1000_adapter *adapter)
+{
+    struct e1000_hw *hw = &adapter->hw;
+    u32 mac_data;
+    u16 phy_data = 0;
+    u32 i = 0;
+
+    if ((er32(FWSM) & E1000_ICH_FWSM_FW_VALID) &&
+        hw->mac.type >= e1000_pch_adp) {
+        /* Keep the GPT clock enabled for CSME */
+        mac_data = er32(FEXTNVM);
+        mac_data |= (1U << 3);
+        ew32(FEXTNVM, mac_data);
+        /* Request ME unconfigure the device from S0ix */
+        mac_data = er32(H2ME);
+        mac_data &= ~E1000_H2ME_START_DPG;
+        mac_data |= E1000_H2ME_EXIT_DPG;
+        ew32(H2ME, mac_data);
+
+        while (!(er32(EXFWSM) & E1000_EXFWSM_DPG_EXIT_DONE)) {
+            if (i++ == 250) {
+                IOLog("I219-V24: S0ix DPG_EXIT_DONE timeout (%d ms)\n", i * 10);
+                break;
+            }
+            usleep_range(10000, 11000);
+        }
+    } else {
+        /* Request driver unconfigure the device from S0ix */
+        mac_data = er32(DPGFR);
+        mac_data &= ~(1U << 2);
+        ew32(DPGFR, mac_data);
+
+        /* Disable the Dynamic Clock Gating in the DMA and MAC */
+        mac_data = er32(CTRL_EXT);
+        mac_data &= ~E1000_CTRL_EXT_DMA_DYN_CLK_EN;
+        ew32(CTRL_EXT, mac_data);
+
+        /* Ungate PHY configuration before PHY MDIO accesses */
+        mac_data = er32(EXTCNF_CTRL);
+        mac_data &= ~E1000_EXTCNF_CTRL_GATE_PHY_CFG;
+        ew32(EXTCNF_CTRL, mac_data);
+
+        /* Enable the periodic inband message,
+         * Request PCIe clock in K1 page770_17[10:9] = 01b
+         */
+        if (e1e_rphy(hw, HV_PM_CTRL, &phy_data) == 0) {
+            phy_data &= ~(1U << 10);
+            phy_data |= HV_PM_CTRL_K1_CLK_REQ;
+            e1e_wphy(hw, HV_PM_CTRL, phy_data);
+        }
+
+        /* 772_29[5] = 0 CS_Mode_Stay_In_K1 */
+        if (e1e_rphy(hw, I217_CGFREG, &phy_data) == 0) {
+            phy_data &= ~(1U << 5);
+            e1e_wphy(hw, I217_CGFREG, phy_data);
+        }
+
+        /* Change the MAC/PHY interface back to Kumeran */
+        if (e1e_rphy(hw, CV_SMB_CTRL, &phy_data) == 0) {
+            phy_data &= ~CV_SMB_CTRL_FORCE_SMBUS;
+            e1e_wphy(hw, CV_SMB_CTRL, phy_data);
+        }
+        mac_data = er32(CTRL_EXT);
+        mac_data &= ~E1000_CTRL_EXT_FORCE_SMBUS;
+        ew32(CTRL_EXT, mac_data);
+    }
+
+    /* Disable Dynamic Power Gating */
+    mac_data = er32(CTRL_EXT);
+    mac_data &= ~(1U << 3);
+    ew32(CTRL_EXT, mac_data);
+
+    /* Enable the time synchronization clock */
+    mac_data = er32(FEXTNVM7);
+    mac_data &= ~(1U << 31);
+    mac_data |= (1U << 0);
+    ew32(FEXTNVM7, mac_data);
+
+    /* Disable the Dynamic Power Gating in the MAC */
+    mac_data = er32(FEXTNVM7);
+    mac_data &= ~(1U << 22);
+    ew32(FEXTNVM7, mac_data);
+
+    /* Disable mPHY power gating for any link and speed */
+    mac_data = er32(FEXTNVM8);
+    mac_data &= ~(1U << 9);
+    ew32(FEXTNVM8, mac_data);
+
+    /* Disable K1 off */
+    mac_data = er32(FEXTNVM6);
+    mac_data &= ~(1U << 31);
+    ew32(FEXTNVM6, mac_data);
+
+    /* Disable Ungate PGCB clock */
+    mac_data = er32(FEXTNVM9);
+    mac_data |= (1U << 28);
+    ew32(FEXTNVM9, mac_data);
+
+    /* Cancel not waking from dynamic Power Gating with clock request */
+    mac_data = er32(FEXTNVM12);
+    mac_data &= ~(1U << 12);
+    ew32(FEXTNVM12, mac_data);
+
+    /* Revert the lanphypc logic to use the internal Gbe counter */
+    mac_data = er32(FEXTNVM5);
+    mac_data &= ~(1U << 7);
+    ew32(FEXTNVM5, mac_data);
+}

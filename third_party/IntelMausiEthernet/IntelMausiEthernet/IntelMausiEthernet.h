@@ -426,7 +426,12 @@ private:
     void freeTxResources();
 
     void clearDescriptors();
-    void checkLinkStatus();
+    void checkLinkStatus(bool fromInterrupt = true);
+    void scheduleLinkProbe();
+    void probeDisconnectedLink();
+    void publishI219Diagnostics(UInt32 fextnvm12);
+    void intelS0ixEntryFlow(struct e1000_adapter *adapter);
+    void intelS0ixExitFlow(struct e1000_adapter *adapter);
     void updateStatistics(struct e1000_adapter *adapter);
     void setLinkUp();
     void setLinkDown();
@@ -580,6 +585,18 @@ private:
 	bool promiscusMode;
 	bool multicastMode;
     bool linkUp;
+    bool linkProbeAsleep;
+    UInt32 linkInterruptCount;
+    SInt32 lastInitHwErr;
+    SInt32 lastPostResetErr;
+    SInt32 lastPostEnableErr;
+    UInt32 pmSleepCount;
+    UInt32 pmWakeCount;
+    UInt16 lastPreSleepPMCSR;
+    UInt16 lastPostWakePMCSR;
+    bool s0ixEntered;
+    UInt32 s0ixEntryCount;
+    UInt32 s0ixExitCount;
     
     bool polling;
     
