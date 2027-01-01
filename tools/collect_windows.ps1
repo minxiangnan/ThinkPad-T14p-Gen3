@@ -3,7 +3,6 @@
 #   powershell -ExecutionPolicy Bypass -File .\collect_windows.ps1
 # Writes t14p-dump\report.txt and t14p-dump\acpi\*.dat in the repository folder. It uploads nothing and changes no setting.
 # Serial numbers, MAC addresses and the MSDM table (Windows product key) are not collected.
-# The acpi folder holds Lenovo firmware code: keep it private, do not commit it.
 param([string]$Out = (Join-Path (Split-Path -Parent $PSScriptRoot) 't14p-dump'))
 $ErrorActionPreference = 'Continue'
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -86,4 +85,4 @@ Get-CimInstance -Namespace root\cimv2\Security\MicrosoftVolumeEncryption -ClassN
 
 $report | Set-Content -Encoding UTF8 (Join-Path $Out 'report.txt')
 Write-Host "Done: $Out"
-Write-Host 'Read report.txt before sharing it. Do not publish the acpi folder.'
+Write-Host 'Next: push_dump.ps1 publishes this folder to the public repository.'

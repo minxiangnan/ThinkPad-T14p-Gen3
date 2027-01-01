@@ -39,9 +39,9 @@
    powershell -ExecutionPolicy Bypass -File .\tools\push_dump.ps1
    ```
 
-   结果在 `t14p-dump`，第二个脚本把它推送到**私有**仓库 `ThinkPad-T14p-Gen3-dump`（ACPI 表是联想固件代码，不进公开仓库）。
+   结果在 `t14p-dump`，第二个脚本把它提交并推送到本仓库，**内容公开**。推送前会检查是否含本机序列号、UUID 或 MAC，发现就停止。
 
-2. **把 `t14p-dump` 拷到 Mac 或 Linux，检查并构建**（需要 Python 3.8+）：
+2. **在 Mac 或 Linux 上拉取本仓库，检查并构建**（需要 Python 3.8+）：
 
    ```bash
    python3 tools/acpi_report.py t14p-dump/acpi
@@ -63,7 +63,7 @@
 
 ## 隐私
 
-`dist/`、`t14p-dump/`、`*.aml` 和 OpenCore 日志已被 `.gitignore` 排除。不要公开带序列号的 `config.plist`，也不要公开 ACPI 转储（联想固件代码）。
+`t14p-dump/` 是公开的硬件采集结果。`dist/`、`*.aml` 和 OpenCore 日志被 `.gitignore` 排除；不要公开带序列号的 `config.plist`。
 
 ## 许可证
 
