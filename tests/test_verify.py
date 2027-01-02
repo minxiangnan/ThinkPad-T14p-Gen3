@@ -200,10 +200,10 @@ class VerifyTest(unittest.TestCase):
         display = display if display is not None else {
             "ok": True, "displays": [{
                 "id": 1, "is_main": True, "is_builtin": True,
-                "current": {"width": 1536, "height": 960, "pixel_width": 3072, "pixel_height": 1920, "refresh_hz": 120.0},
+                "current": {"width": 2048, "height": 1280, "pixel_width": 3072, "pixel_height": 1920, "scale_x": 1.5, "scale_y": 1.5, "hidpi": True, "refresh_hz": 120.0},
                 "modes": [
-                    {"width": 1536, "height": 960, "pixel_width": 3072, "pixel_height": 1920, "refresh_hz": 120.0},
-                    {"width": 1536, "height": 960, "pixel_width": 3072, "pixel_height": 1920, "refresh_hz": 60.0},
+                    {"width": 2048, "height": 1280, "pixel_width": 3072, "pixel_height": 1920, "scale_x": 1.5, "scale_y": 1.5, "hidpi": True, "refresh_hz": 120.0},
+                    {"width": 2048, "height": 1280, "pixel_width": 3072, "pixel_height": 1920, "scale_x": 1.5, "scale_y": 1.5, "hidpi": True, "refresh_hz": 60.0},
                 ],
             }],
         }
@@ -238,6 +238,18 @@ class VerifyTest(unittest.TestCase):
         self.assertEqual(by_id["g3.refresh_rate"]["status"], "pass")
         self.assertEqual(by_id["g3.display_mode"]["status"], "pass")
         self.assertEqual(by_id["g3.metal_probe"]["evidence"]["device_name"], "Intel(R) Graphics")
+        self.assertEqual(by_id["g3.display_mode"]["evidence"]["width"], 2048)
+
+    def test_g3_rejects_native_one_x_desktop(self):
+        display = {
+            "ok": True, "displays": [{
+                "id": 1, "is_main": True, "is_builtin": True,
+                "current": {"width": 3072, "height": 1920, "pixel_width": 3072, "pixel_height": 1920,
+                            "scale_x": 1.0, "scale_y": 1.0, "hidpi": False, "refresh_hz": 120.0},
+            }],
+        }
+        rep = verify.run_gate(root=self.tmp, gate="G3", runner=self.g3_runner(display=display), os_name="Darwin")
+        self.assertIn("g3.display_mode", rep["blocking_failures"])
 
     def test_g3_fails_without_flips_or_120hz_or_manual(self):
         rep = verify.run_gate(root=self.tmp, gate="G3", runner=self.g3_runner(flips="0"), os_name="Darwin")

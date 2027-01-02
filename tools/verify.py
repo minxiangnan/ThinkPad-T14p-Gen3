@@ -813,12 +813,25 @@ def c_g3_metal(ctx: CheckContext):
     return "fail", detail, data
 
 
-@check("g3.display_mode", "G3", "内屏当前物理像素为 3072×1920", True)
+@check("g3.display_mode", "G3", "内屏为 2048×1280 HiDPI（保守回退 1536×960）且物理像素为 3072×1920", True)
 def c_g3_display(ctx: CheckContext):
     data, err = _display_probe(ctx)
     cur = _internal_display(data or {}).get('current') or {}
-    ok = (cur.get('pixel_width'), cur.get('pixel_height')) == (3072, 1920)
-    return ('pass' if ok else 'fail'), str(cur or err or '未识别唯一内屏'), cur
+    logical = (cur.get('width'), cur.get('height'))
+    physical = (cur.get('pixel_width'), cur.get('pixel_height'))
+    allowed = {(2048, 1280), (1536, 960)}
+    if logical in allowed and physical == (3072, 1920):
+        expected_scale = (3072 / logical[0], 1920 / logical[1])
+        scale = (float(cur.get('scale_x') or 0), float(cur.get('scale_y') or 0))
+        if scale == (0.0, 0.0):
+            # 兼容旧版探针回执；物理/逻辑尺寸仍必须直接证明缩放关系。
+            scale = expected_scale
+        hidpi = cur.get('hidpi', True)
+        scale_ok = all(abs(a - b) <= 0.01 for a, b in zip(scale, expected_scale)) and hidpi
+        if scale_ok:
+            label = '推荐 2048×1280' if logical == (2048, 1280) else '保守回退 1536×960'
+            return 'pass', f'{label} HiDPI，物理 3072×1920，倍率 {scale[0]:g}×{scale[1]:g}', {**cur, 'scale_x': scale[0], 'scale_y': scale[1]}
+    return 'fail', str(cur or err or '未识别唯一内屏'), cur
 
 
 @check("g3.refresh_rate", "G3", "内屏实际运行在 120 Hz", True)

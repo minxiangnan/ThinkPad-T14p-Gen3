@@ -19,11 +19,18 @@ struct DisplayProbe {
     }
 
     static func modeInfo(_ mode: CGDisplayMode) -> [String: Any] {
+        let logicalWidth = max(Int(mode.width), 1)
+        let logicalHeight = max(Int(mode.height), 1)
+        let pixelWidth = Int(mode.pixelWidth)
+        let pixelHeight = Int(mode.pixelHeight)
         return [
-            "width": Int(mode.width),
-            "height": Int(mode.height),
-            "pixel_width": Int(mode.pixelWidth),
-            "pixel_height": Int(mode.pixelHeight),
+            "width": logicalWidth,
+            "height": logicalHeight,
+            "pixel_width": pixelWidth,
+            "pixel_height": pixelHeight,
+            "scale_x": Double(pixelWidth) / Double(logicalWidth),
+            "scale_y": Double(pixelHeight) / Double(logicalHeight),
+            "hidpi": pixelWidth > logicalWidth && pixelHeight > logicalHeight,
             "refresh_hz": Double(mode.refreshRate),
         ]
     }

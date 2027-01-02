@@ -142,31 +142,47 @@ sudo pmset -a disablesleep 1 sleep 0 displaysleep 0 standby 0 hibernatemode 0
 
 ## 安装显卡加速
 
-先用安全版完成路线图的阶段 1。**首次安装时跳过本节**。XeGfx 组合的参考记录到 26.7.3，脚本默认只允许 25G342。26.7.5 的辅助内核集合、显示插件和回退仍需验证，首装保留完整 SIP 和普通显示。
+先用安全阶段完成路线图的阶段 1。**首次安装时跳过本节**。XeGfx 组合的参考记录到 26.7.3，脚本默认只允许 25G342；当前实机是 26.7.5 / 25G450，必须显式实验放行，不能写成已修复。
 
-1. 准备一个单独的 FAT32 U 盘，放入安全版 `dist/EFI`，并确认能用它启动。之后出问题就靠它。
-2. 生成三份 EFI。脚本会沿用上次的序列号：
+仓库只维护一个 `dist/EFI`。每次改动前，在 Windows 管理员 PowerShell 中执行外置 ESP 备份；这一步失败就不要继续：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\backup-efi.ps1 -DiskNumber 1 -Execute
+```
+
+1. 用 `--graphics-stage setup` 更新唯一的 `dist/EFI`，预检后同步到外置 ESP，重启进入桌面：
 
    ```bash
-   python3 tools/build_efi.py --acpi t14p-dump/acpi --smbios --graphics
+   python3 tools/build_efi.py --acpi t14p-dump/acpi --local-identity --graphics-stage setup
    ```
 
-3. 把外置盘上的 EFI 换成 `dist/EFI-setup`（放到分区后文件夹名必须是 `EFI`），启动后在 T14p 上运行：
+2. 在 setup 阶段启动后安装组件。25G450 必须明确承认是未验证实验：
 
    ```bash
    sudo bash tools/graphics_macos.sh install
+   # 25G450 实验才使用：sudo env T14P_EXPERIMENTAL=1 bash tools/graphics_macos.sh install
    ```
 
-   脚本会下载约 140 MB 的组件并核对哈希，中途失败会自动撤销。
-4. 关机，把 EFI 换成 `dist/EFI-graphics` 再启动。看门狗进入用户态后才开始计时，约 180 秒内未观察到同一 WindowServer 的翻转计数持续增长，会尝试卸载组件，成功后重启。使用安全版回退。如果内核卡死或无法进入用户态，直接用备用 U 盘启动。卸载失败时用过渡版运行 `sudo bash tools/graphics_macos.sh uninstall`。
+   脚本会下载约 140 MB 的组件并核对哈希；中途失败会自动撤销用户态文件。安装前后都保留 E 盘快照。
+3. 组件安装成功后，回 Windows/WSL 再备份一次，用同一份 EFI 切换到 graphics 阶段：
 
-加速版会放宽 SIP 并关闭 AMFI 检查。安装脚本还会禁止睡眠；卸载时不会改回，适配 S0ix 之前应保持这样。
+   ```bash
+   python3 tools/build_efi.py --acpi t14p-dump/acpi --local-identity --graphics-stage graphics
+   ```
+
+   同步 `dist/EFI` 到外置 ESP 后重启。看门狗进入用户态后约 180 秒内检查同一 WindowServer 的翻转计数；失败则关机，使用 E 盘历史快照恢复：
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File windows\restore-efi.ps1 -DiskNumber 1 -Snapshot E:\EFI_Backups\external-esp\<指纹>\<时间> -ExpectedTarget <指纹> -Execute
+   ```
+
+   加速阶段会放宽 SIP 并关闭 AMFI；安装脚本还会禁止睡眠。恢复 EFI 后仍要用 setup 阶段启动并运行 `sudo bash tools/graphics_macos.sh uninstall` 清理组件。
 
 ## 逐项启用可选功能
 
 前提：对应的基础硬件已经稳定。**一次只启用一项**，用至少一天没有问题再加下一项。这些功能都还没有在 T14p 上验证过。
 
-`--features` 会另外生成 `dist/EFI-test`，原来的三份 EFI 不变；出问题就换回原来的。已装好显卡加速时，加上 `--graphics`，测试版会以加速版为基础。例如启用麦克风：
+`--features` 直接更新唯一的 `dist/EFI`；启用前先备份当前 EFI。例如启用麦克风：
 
 ```bash
 python3 tools/build_efi.py --acpi t14p-dump/acpi --smbios --features mic

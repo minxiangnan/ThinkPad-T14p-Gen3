@@ -60,20 +60,34 @@ def checked_table(root):
     return verify.host_table(dump)[1]
 
 
+def candidate_mode(efi):
+    """从唯一 EFI 的配置识别 safe/setup/graphics，绝不依赖多目录名称。"""
+    import plistlib
+    data = plistlib.loads((efi / 'OC/config.plist').read_bytes())
+    args = data['NVRAM']['Add'][build_efi.APPLE]['boot-args']
+    if '-xedisp=1' in args and 'xegfx.irqoff_check=0' in args:
+        return 'graphics'
+    if 'amfi_get_out_of_my_way=0x1' in args and 'ipc_control_port_options=0' in args:
+        return 'setup'
+    return 'safe'
+
+
 def check(root, candidate, staged=None):
     efi = root / 'dist/EFI'
     if candidate.absolute() != efi or efi.resolve() != efi:
-        raise ValueError('仅接受本仓库 dist/EFI，不接受旧候选、预览、实验版或链接')
+        raise ValueError('仅接受本仓库唯一的 dist/EFI，不接受旧候选、预览、实验版或链接')
     table = checked_table(root)
     identity = build_efi.checked_identity(root / 'state/smbios.json', local_json=True)
     if build_efi.saved_identity(efi / 'OC/config.plist') != identity:
         raise ValueError('预览或身份不匹配，拒绝部署')
-    # 用原项目的构建逻辑在临时目录独立重建，不发布也不覆盖 dist；连同驱动、补丁、资源一并比对。
+    mode = candidate_mode(efi)
+    # 用同一套原项目构建逻辑在临时目录独立重建；三个阶段都只对应这一个 EFI。
+    options = SimpleNamespace(smbios=True, graphics=(mode == 'graphics'), graphics_stage=mode)
     with tempfile.TemporaryDirectory(dir=root / 'dist') as tmp:
-        build_efi.build(Path(tmp), SimpleNamespace(smbios=True, graphics=False), table, identity, [])
+        build_efi.build(Path(tmp), options, table, identity, [])
         expected = files(Path(tmp) / 'EFI')
     if files(efi) != expected:
-        raise ValueError('部署源与本机安全版不一致')
+        raise ValueError('唯一 dist/EFI 与本机重建结果不一致')
     if staged is not None and files(staged) != expected:
         raise ValueError('外置盘暂存副本逐文件回读失败，不能切换')
     return expected

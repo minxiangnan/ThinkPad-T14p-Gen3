@@ -3,14 +3,14 @@
 #
 # 用法：sudo bash tools/graphics_macos.sh install | uninstall | status
 #
-# 前提：已用安全版 EFI 装好系统并确认基本稳定。安装和卸载都用过渡版 EFI-setup 启动后执行，
-# 安装完成再换成加速版 EFI-graphics。三份 EFI 由 build_efi.py --graphics 一次生成。
+# 前提：已用唯一安全版 EFI 装好系统并确认基本稳定。安装组件时仍使用同一份 EFI 的 setup 阶段，
+# 组件安装完成后，在 Windows/WSL 备份并把同一份 dist/EFI 重建为 graphics 阶段；不生成或切换第二份 EFI。
 # 组件来源（都固定版本并核对 SHA-256）：
 #   ThinkBook 包：XeGfx / XeGfxAccel / XeGfxDisplay 内核驱动与 XeMTLDriver 插件。它的屏幕同为 3072x1920，优先采用。
 #   HONOR 包：ThinkBook 包没有附带的基础件，即 Vulkan 库、libdrm、着色器翻译器、air-opt、libLLVM、XeGfxAGDC、XeGfxIntelFB。
 #   HONOR 的 stride 守护进程只针对 3120 宽屏，T14p 每行 12288 字节已经对齐，不安装。
 # 风险：两套来源的组合没有在 T14p 上验证过；XeGfx 上游仍是测试版，曾有大量磁盘读取后死机的记录。
-# 保护：加速版进入用户态后由看门狗检查翻转；超时尝试卸载，成功才重启。内核卡死需手动回退。
+# 保护：最终图形阶段进入用户态后由看门狗检查翻转；超时尝试卸载，成功才重启。内核卡死用 E:\\EFI_Backups 中的历史快照回退。
 # 本脚本不改动 BootKernelExtensions.kc 和 SystemKernelExtensions.kc，也不直接删除系统目录里的文件：
 # 卸载时把组件移到 /Library/Application Support/T14pGraphics/removed-<时间>，确认不需要后由用户自行清理。
 set -euo pipefail
@@ -18,7 +18,7 @@ export LC_ALL=C
 
 # R 只用于离线测试：指向一个空目录时，文件装到该目录，并跳过所有会影响当前系统的命令。
 R=${T14P_TEST_ROOT:-}
-BUILD_OK=25G342                       # 两套组件共同验证过的系统：26.7.3
+BUILD_OK=25G342                       # 已有共同验证记录的系统：26.7.3；25G450 必须显式实验放行
 WORK=${T14P_CACHE:-/var/tmp/t14p-graphics}
 STATE="$R/Library/Application Support/T14pGraphics"
 EXT="$R/Library/Extensions" GPU="$R/Library/GPUBundles" DAEMONS="$R/Library/LaunchDaemons"
@@ -47,9 +47,9 @@ check_machine() {
   real || return 0
   ioreg -l -w0 | grep '"device-id" = <517d0000>' >/dev/null || die '没有找到 8086:7D51 核显，这个脚本只适用于 T14p Gen 3'
   local build; build=$(sw_vers -buildVersion)
-  [ "$build" = "$BUILD_OK" ] || [ "${T14P_ANY_BUILD:-0}" = 1 ] ||
-    die "当前系统是 $build，组件只在 $BUILD_OK（26.7.3）上验证过。确实要继续，请加 T14P_ANY_BUILD=1"
-  sysctl -n kern.bootargs | grep 'amfi_get_out_of_my_way=0x1' >/dev/null || die '请先改用过渡版 EFI（dist/EFI-setup）启动'
+  [ "$build" = "$BUILD_OK" ] || [ "${T14P_EXPERIMENTAL:-0}" = 1 ] ||
+    die "当前系统是 $build，组件只在 $BUILD_OK（26.7.3）上验证过。25G450 尚未验证；确实要做单变量实验，请显式执行 sudo env T14P_EXPERIMENTAL=1 bash tools/graphics_macos.sh install"
+  sysctl -n kern.bootargs | grep 'amfi_get_out_of_my_way=0x1' >/dev/null || die '请先用唯一 EFI 的 setup 阶段启动（build_efi.py --graphics-stage setup）'
 }
 
 # write_job <标签> <脚本名>：生成开机运行一次的守护任务。
@@ -83,7 +83,7 @@ set_aside() {
   done
   if [ $failed = 1 ]; then
     touch "$STATE/installed"
-    echo '有文件没能移走。请用过渡版 EFI（dist/EFI-setup）启动后再运行一次 uninstall' >&2
+    echo '有文件没能移走。请用唯一 EFI 的 setup 阶段启动后再运行一次 uninstall' >&2
     return 1
   fi
   # 安装前没有辅助内核集合时不放回任何文件，系统按“没有第三方内核扩展”启动。
@@ -206,8 +206,8 @@ EOF
   fi
   touch "$STATE/armed" "$STATE/installed"
   trap - EXIT
-  echo '安装完成。请关机，换成加速版 EFI（dist/EFI-graphics）启动。进入用户态后检查约 180 秒，超时尝试卸载，成功才重启。'
-  echo '自动卸载后或无法启动时，换回安全版 EFI。手动卸载：用过渡版启动，再运行 sudo bash tools/graphics_macos.sh uninstall'
+  echo '组件安装完成。请回 Windows/WSL 先备份当前 EFI，再用 build_efi.py --graphics-stage graphics 更新唯一的 dist/EFI，然后重启。进入用户态后检查约 180 秒，超时尝试卸载，成功才重启。'
+  echo '自动卸载后或无法启动时，从 Windows 用 restore-efi.ps1 恢复 setup 前的快照。手动卸载：用 setup 阶段启动，再运行 sudo bash tools/graphics_macos.sh uninstall'
 }
 
 do_uninstall() {

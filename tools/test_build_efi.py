@@ -14,7 +14,7 @@ class EfiBuild(unittest.TestCase):
         self.output = Path(tmp.name)
         self.stage = self.output / '.build'
         # 只用文本标记区分新旧目录，测试不会读取本机的 SMBIOS。
-        for folder in ('EFI', 'EFI-setup', 'EFI-graphics'):
+        for folder in ('EFI',):
             for root, version in ((self.output, 'old'), (self.stage, 'new')):
                 path = root / folder / 'OC'
                 path.mkdir(parents=True)
@@ -23,12 +23,11 @@ class EfiBuild(unittest.TestCase):
     def test_publish_and_backup(self):
         b.publish(self.stage, self.output)
         backup, = self.output.glob('previous-*')
-        for name in ('EFI', 'EFI-setup', 'EFI-graphics'):
-            self.assertEqual((backup / name / 'OC/config.plist').read_text(), 'old')
-            self.assertEqual((self.output / name / 'OC/config.plist').read_text(), 'new')
+        self.assertEqual((backup / 'EFI' / 'OC/config.plist').read_text(), 'old')
+        self.assertEqual((self.output / 'EFI' / 'OC/config.plist').read_text(), 'new')
 
     def test_partial_publish_failure(self):
-        # 模拟最后一份安全版移动失败。过渡版、加速版已被替换，三份都必须回到原版本。
+        # 模拟唯一 EFI 移动失败，正式输出必须回到原版本。
         rename = Path.rename
 
         def fail_safe(src, dest):
@@ -38,8 +37,7 @@ class EfiBuild(unittest.TestCase):
 
         with patch.object(Path, 'rename', fail_safe), self.assertRaises(OSError):
             b.publish(self.stage, self.output)
-        for name in ('EFI', 'EFI-setup', 'EFI-graphics'):
-            self.assertEqual((self.output / name / 'OC/config.plist').read_text(), 'old')
+        self.assertEqual((self.output / 'EFI' / 'OC/config.plist').read_text(), 'old')
 
     def test_unreadable_identity(self):
         with self.assertRaises(SystemExit):

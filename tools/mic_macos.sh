@@ -3,7 +3,7 @@
 #
 # 用法：sudo bash tools/mic_macos.sh install | uninstall | status
 #
-# 前提：先用 build_efi.py --features mic 生成的 dist/EFI-test 启动，让 ArlDmic.kext 加载。
+# 前提：先备份当前 EFI，再用 build_efi.py --features mic 更新唯一的 dist/EFI，让 ArlDmic.kext 加载。
 # 说明：录音时音频 DSP 会接管扬声器的数据通路，所以装好后要同时测试“边放边录”。
 # 出问题时：运行 uninstall，或在启动参数里加 -arldmicoff，或直接换回原来的 EFI。
 set -euo pipefail
@@ -19,7 +19,7 @@ loaded() { ioreg -rc ArlDmic -d 1 | grep -q ArlDmic; }
 case "${1:-}" in
   install)
     [ "$(id -u)" = 0 ] || die '请使用 sudo 运行'
-    loaded || die 'ArlDmic.kext 没有加载。请先用 --features mic 生成的 EFI 启动'
+    loaded || die 'ArlDmic.kext 没有加载。请先用 --features mic 生成唯一的 dist/EFI 并重启'
     # 成品与 sources.json 中登记的哈希一致才使用
     sha=$(shasum -a 256 "$ZIP" | cut -d' ' -f1)
     grep -q "$sha" "$ROOT/tools/sources.json" || die '成品校验不符，请重新拉取仓库'

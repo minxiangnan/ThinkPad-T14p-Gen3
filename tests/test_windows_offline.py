@@ -80,7 +80,7 @@ class OfflineIntegrationTest(unittest.TestCase):
         if not (ROOT / 'state/smbios.json').is_file() or not (ROOT / 'dist/EFI').is_dir():
             self.skipTest('需本机私人安全版和原项目依赖缓存')
         with self.assertRaises(ValueError):
-            preflight.check(ROOT, ROOT / 'dist/EFI-graphics')
+            preflight.check(ROOT, ROOT / 'dist/EFI-missing')
         efi = ROOT / 'dist/EFI'
         staged = self.root / 'staged'
         shutil.copytree(efi, staged)

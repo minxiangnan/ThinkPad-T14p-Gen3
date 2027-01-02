@@ -5,9 +5,9 @@
     python3 tools/build_efi.py --acpi t14p-dump/acpi   # T14p 实测固件：转换 MADT，并核对 DSDT 补丁能否命中
     python3 tools/build_efi.py --smbios                # also generate a private SMBIOS identity
 
-    python3 tools/build_efi.py --features mic          # 另外生成 dist/EFI-test，启用可选功能（见 FEATURES）
+    python3 tools/build_efi.py --features mic          # 在唯一的 dist/EFI 中启用可选功能（见 FEATURES）
 
-构建输出保存在 dist/EFI。仅将通过预检的本机部署包和对应身份同步到 deploy/21RU/，不提交整个缓存。
+构建输出始终只有 dist/EFI。每次优化前先备份上一份 EFI，失败时从 E:\\EFI_Backups 回滚；不再发布多份并行 EFI。仅将通过预检的本机部署包和对应身份同步到 deploy/21RU/，不提交整个缓存。
 """
 import argparse, concurrent.futures, copy, hashlib, io, json, os, platform, plistlib, secrets, shutil, subprocess, sys, urllib.request, uuid, zipfile
 import tempfile
@@ -77,8 +77,8 @@ KEXTS = [
     ('T14p-kexts', 'DeepIdleInputWake.kext', None, False, *TAHOE),
     ('T14p-kexts', 'T14pNPU.kext', None, False, *TAHOE),
 ]
-# 可选功能：名称 ->（要启用的驱动，附加启动参数）。启用后只输出到 dist/EFI-test，不改动另外三份 EFI，
-# 因此任何一项出问题，换回原来的 EFI 即可。
+# 可选功能：名称 ->（要启用的驱动，附加启动参数）。启用后直接更新唯一的 dist/EFI；
+# 执行前必须先保存 E:\\EFI_Backups 快照，出问题时从 Windows 恢复上一份 EFI。
 FEATURES = {
     'sensors': (['SMCProcessor.kext'], ''),  # CPU 传感器读数，独立于电池和 HWP 倍频控制
     'mic': (['ArlDmic.kext'], ''),            # 内置麦克风；系统里还要运行 tools/mic_macos.sh
@@ -475,14 +475,19 @@ def build_lock():
 
 
 def publish(stage, output):
-    """同卷移动整份 EFI。所有版本校验完再发布，安全版放在最后，未请求的版本保留。"""
+    """只发布唯一的 dist/EFI，并把旧目录整体移入 previous-* 作为本地回退。"""
     output.mkdir(parents=True, exist_ok=True)
-    folders = sorted(stage.glob('EFI*'), key=lambda p: p.name == 'EFI')
-    # 旧版本放在临时目录之外。即使中途断电或恢复时磁盘报错，也能直接取出之前的 EFI。
+    # 即使旧工作区残留阶段副本目录，也只把它们移入回退目录，
+    # 不再把多个候选版本留在正式输出位置，避免部署脚本或用户误选旧配置。
+    folders = [stage / 'EFI']
+    stale = sorted(output.glob('EFI-*'))
     backup = None
     moved = []
+    moved_stale = []
     try:
         for folder in folders:
+            if not folder.is_dir():
+                raise ValueError('构建阶段缺少唯一 EFI 目录')
             dest = output / folder.name
             old = None
             if dest.exists():
@@ -493,8 +498,20 @@ def publish(stage, output):
                 dest.rename(old)
             moved.append((dest, old))
             folder.rename(dest)
+        for old_candidate in stale:
+            if backup is None:
+                backup = Path(tempfile.mkdtemp(prefix='previous-', dir=output))
+                print('旧候选版本移入', backup)
+            target = backup / old_candidate.name
+            if target.exists():
+                target = backup / (old_candidate.name + '-stale')
+            old_candidate.rename(target)
+            moved_stale.append((old_candidate, target))
     except BaseException:
-        # 例如第二个目录移动失败：逐个收回已发布的新目录，再还原各自的旧目录。
+        # 任何一步失败都还原已移动的唯一正式 EFI 和旧候选目录。
+        for original, archived in reversed(moved_stale):
+            if archived.exists() and not original.exists():
+                archived.rename(original)
         for dest, old in reversed(moved):
             if dest.exists():
                 dest.rename(stage / dest.name)
@@ -513,16 +530,22 @@ def main():
     ap.add_argument('--smbios', action='store_true', help='generate a private serial/MLB/UUID/ROM')
     ap.add_argument('--local-identity', action='store_true', help='只复用本机 state/smbios.json，不生成新身份')
     ap.add_argument('--graphics', action='store_true',
-                    help='另外生成 dist/EFI-setup（安装加速组件用）和 dist/EFI-graphics（加速版）；两者都会放宽 SIP 和 AMFI')
+                    help='将唯一的 dist/EFI 构建为最终图形加速版；会关闭 UEFIGraphicsFB，必须先备份当前 EFI')
+    ap.add_argument('--graphics-stage', choices=('setup', 'graphics'),
+                    help='仅更新唯一的 dist/EFI：setup 保留普通 framebuffer 供安装组件，graphics 为最终加速模式；不产生第二份 EFI')
     ap.add_argument('--features', default='', metavar='名称,名称',
-                    help='另外生成 dist/EFI-test，启用可选功能：%s。加了 --graphics 时以加速版为基础' % '、'.join(FEATURES))
+                    help='在唯一的 dist/EFI 中启用可选功能：%s；加速阶段使用 --graphics 或 --graphics-stage graphics' % '、'.join(FEATURES))
     a = ap.parse_args()
     features = [f for f in a.features.split(',') if f]
     for f in features:
         if f not in FEATURES:
             ap.error('未知功能 %s，可选：%s' % (f, '、'.join(FEATURES)))
+    if a.graphics and a.graphics_stage:
+        ap.error('--graphics 与 --graphics-stage 不能同时使用')
+    if a.graphics_stage == 'graphics':
+        a.graphics = True
     if 'sleep' in features and not (a.graphics and a.acpi):
-        ap.error('sleep 需要显卡加速驱动负责熄屏和恢复画面，还要核对固件，请同时使用 --graphics 和 --acpi')
+        ap.error('sleep 需要显卡加速驱动负责熄屏和恢复画面，还要核对固件，请使用 --graphics 或 --graphics-stage graphics，并同时提供 --acpi')
     if 'usbmap' in features and not USBMAP.is_file():
         ap.error('还没有 %s，请先在 T14p 上运行 tools/usbmap_macos.py' % USBMAP.relative_to(ROOT))
 
@@ -549,9 +572,9 @@ def main():
             if previous and previous != local:
                 sys.exit('当前安全版与本机身份不同，停止构建，不覆盖任一份资料')
             previous, a.smbios = local, True
+        if previous and not a.smbios and not a.local_identity:
+            sys.exit('已有私人身份；请使用 --local-identity 或 --smbios，拒绝生成第二个 preview EFI')
         output = DIST
-        if not a.smbios and (previous or (DIST / 'EFI-graphics').exists()):
-            output = DIST / 'preview'
         build(stage, a, table, previous, features)
         publish(stage, output)
 
@@ -601,18 +624,16 @@ def build(stage, a, table, previous, features):
         if check.returncode:
             sys.exit('ocvalidate reported problems')
 
-    finish(efi, 'safe')
-    # 三个版本共用同一组身份和驱动，只有 config.plist 不同；安全版始终保留作退路。
-    if a.graphics:
-        for name, mode in (('EFI-setup', 'setup'), ('EFI-graphics', 'graphics')):
-            folder = stage / name
-            shutil.copytree(efi, folder)
-            finish(folder, mode)
+    # 只生成一份当前 EFI。图形加速和可选功能都直接进入这份配置，
+    # 使用前必须先完成 E:\\EFI_Backups 备份；失败时从 Windows 恢复上一份快照。
+    mode = 'graphics' if a.graphics else (a.graphics_stage or 'safe')
+    finish(efi, mode, features)
+    if mode == 'setup':
+        print('唯一 dist/EFI 已配置为图形组件安装阶段：保留 UEFIGraphicsFB，不生成第二份 EFI')
+    elif mode == 'graphics':
+        print('唯一 dist/EFI 已配置为最终图形加速模式：关闭 UEFIGraphicsFB，不生成第二份 EFI')
     if features:
-        test = stage / 'EFI-test'
-        shutil.copytree(efi, test)
-        finish(test, 'graphics' if a.graphics else 'safe', features)
-        print('EFI-test 启用的功能：' + '、'.join(features))
+        print('唯一 dist/EFI 启用的功能：' + '、'.join(features))
     if not a.smbios:
         print('SMBIOS identity is empty: rebuild with --smbios before booting macOS')
 

@@ -5,7 +5,7 @@
 #
 # 背景：T14p 只支持 S0ix（现代待机），没有可用的 S3。graphics_macos.sh 安装时会禁止睡眠，避免睡下去醒不来；
 # 用 --features sleep 的 EFI 启动并确认驱动就绪后，才用本脚本放开。
-# 第一次测试前请保存好所有文件。醒不来时长按电源键关机，再换回 EFI-graphics 并运行 disable。
+# 第一次测试前请保存好 E:\\EFI_Backups 快照。醒不来时长按电源键关机，再从 Windows 恢复上一份唯一 EFI。
 set -euo pipefail
 export LC_ALL=C
 die() { echo "错误：$*" >&2; exit 1; }
