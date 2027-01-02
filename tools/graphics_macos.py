@@ -31,7 +31,8 @@ SCRIPT = 'tools/graphics_macos.py'
 
 
 def run(*args, timeout=60):
-    return subprocess.check_output(args, timeout=timeout, stderr=subprocess.STDOUT).decode().strip()
+    # 系统命令的输出始终按 UTF-8 解释，不受从 Finder 继承的 shell locale 影响。
+    return subprocess.check_output(args, timeout=timeout, stderr=subprocess.STDOUT).decode('utf-8', 'replace').strip()
 
 
 def checked(path, digest):

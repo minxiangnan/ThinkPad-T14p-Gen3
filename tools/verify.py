@@ -67,6 +67,9 @@ class Runner:
                 env=env,
                 capture_output=True,
                 text=True,
+                # macOS 的中文系统信息仍是 UTF-8。Finder 启动的助手可能继承 ASCII locale，
+                # 不能依赖 text=True 的默认编码，否则会在解析第一个中文字节时让 G1 检查崩溃。
+                encoding="utf-8",
                 errors="replace",
                 timeout=timeout,
             )

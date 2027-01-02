@@ -19,7 +19,8 @@ def dialog(message, action=None):
     args = ['/usr/bin/osascript', '-e', code, '--', message]
     if action:
         args.append(action)
-    return subprocess.check_output(args, text=True).strip() == action
+    # Finder 启动的环境可能没有 UTF-8 locale，osascript 返回的中文按钮曾按 ASCII 解码失败。
+    return subprocess.check_output(args, text=True, encoding='utf-8', errors='strict').strip() == action
 
 
 def authorize(action):
@@ -34,7 +35,8 @@ def authorize(action):
     args = [str(RES / 'bin/python3.13'), '-I', '-B', str(RES / 'tools/graphics_macos.py'), action, '--execute']
     if action == 'install':
         args.append('--experimental-25G450')
-    result = subprocess.run(['/usr/bin/osascript', '-e', code, '--', *args], text=True, capture_output=True)
+    result = subprocess.run(['/usr/bin/osascript', '-e', code, '--', *args], text=True,
+                            encoding='utf-8', errors='strict', capture_output=True)
     dialog((result.stderr or result.stdout).strip()[-900:] or '请查看本机图形日志。')
 
 
@@ -63,7 +65,22 @@ def start():
         authorize('install')
 
 
-try:
-    start()
-except Exception as error:
-    dialog('检查未通过。' + str(error)[:800])
+def main():
+    # 导入文件用于测试时不能启动 macOS 检查；py2app 仍以 __main__ 执行同一入口。
+    try:
+        start()
+    except Exception as error:
+        try:
+            dialog('检查未通过。' + str(error)[:800])
+        except Exception as dialog_error:
+            # 图形环境完全不可用时至少留下能复制出来的原因，不把二次异常发到未知界面。
+            log = Path.home() / 'Library/Logs/T14p'
+            log.mkdir(parents=True, exist_ok=True)
+            (log / 'app-error.log').write_text(
+                '主检查错误：' + repr(error) + chr(10) + '提示框错误：' + repr(dialog_error) + chr(10),
+                encoding='utf-8')
+            raise
+
+
+if __name__ == '__main__':
+    main()
