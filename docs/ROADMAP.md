@@ -15,14 +15,16 @@
 
 以下各项都以 T14p 实测为准。首次使用[完整安装盘和安全版 EFI](INSTALL.md#首选完整安装盘)。
 
-- [ ] OpenCore 菜单出现
-- [ ] 14 个核心全部启动
+- [x] OpenCore 菜单出现，旧配置约 217 秒。关闭屏幕、文件调试输出及固件报告后待复测
+- [x] Tahoe 26.7.5 报告 14 个物理核与逻辑核
 - [x] 2027-01-02：本机 Windows 实采 G0 通过，WSL 生成私人安全版，Windows 独立重建 158 个文件一致。WSL 的 QEMU 10.2.1 + OVMF 从临时 FAT32 USB 进入 OpenCore 1.0.9 菜单（`Showing menu`），未带 Apple 镜像，未启动 XNU。
 - [ ] 机载 I219-V：在真实 Recovery 核实 `8086:57A1 → IntelMausi → enN`，插线获取地址、核实默认路由和 Apple HTTPS，再观察安装器实际下载
 - [ ] 进入恢复界面，键盘、小红点、USB 可用
-- [ ] 装到外置盘并进入桌面（此时界面卡顿是正常的）
+- [x] 机主已装到独立的 512 GB 内置盘并进入桌面，见[实采摘要](../t14p-dump/tahoe-25G450-20270102.md)。当前为软件合成，外置 SSD 安装路径未实测。
 
 ### 模拟启动记录
+
+本次实测前的工程检查使用 QEMU 10.2.1、OVMF、临时 USB 和 25G450。默认 TCG CPU 报告频率为零，在 OpenCore 的 CPU 补丁中触发除零断言。虚拟 CPU 改为 Haswell-noTSX 并隐藏 hypervisor 位后，原调试配置注入 25 项扩展并进入 XNU，重现下文的 `processor 0 already booted`。两次都在可运行日志脚本前停止。实机日志记录 3686 MHz，Tahoe 报告 14 核，不为模拟器改动实机 ACPI。静默配置另用临时空白 USB 验证菜单，画面与原调试配置逐字节相同。
 
 2027-01-01 用 Alpine 3.22 的 ACPICA 20230628-r0（`iasl` 和 `acpiexec`）加载 BIOS 1.26 的 DSDT、原厂 SSDT 和安全版附加表。在模拟的 Darwin 接口下，`PR00` 至 `PR13` 与 `CP00` 至 `CP13` 的 `_UID` 逐对相同，后者的 `_STA` 均返回 `0x0F`。
 
@@ -55,12 +57,12 @@ QEMU 10.0.0、TCG、OVMF 测试使用空白 SMBIOS 身份，日志、串口和�
 
 重点阶段。T14p 与 ThinkBook 14 G7+ 同为 225H、`8086:7D51`、3072×1920，每行 12288 字节正好按 256 对齐，不会遇到 HONOR 3120 宽屏的行距问题。
 
-- [x] 单一完整 EFI 图形配置（默认 `build_efi.py` 直接生成唯一的 `dist/EFI`，不再发布多份候选）
-- [x] 系统组件：内核驱动和显示插件取自 ThinkBook v2026.12.29，缺少的基础件取自 HONOR v1.1.0；`tools/graphics_macos.sh` 负责安装、自动回滚和卸载，已在空目录中离线测试
-- [ ] 阶段 1 稳定后，在同一份 EFI 中按 setup → graphics 阶段替换 UEFIGraphicsFB
+- [x] 唯一 `dist/EFI` 在首次启动保留 UEFIGraphicsFB，完整 SIP，预置 5 个关闭的 XeGfx 驱动。基础配置及内存中派生的实验配置均通过 ocvalidate。
+- [x] ThinkBook v2026.12.29 和 HONOR v1.1.0 组合已离线打包，自带 Python。临时目录实测解包 1228 个文件、配置回读及回退，未执行 macOS 专用命令。
+- [ ] 真机先验收基础桌面，再用独立引导 U 盘试验。须检查五个 kext 直接注入、固件加载、插件签名、图形接管时序和首次失败回退。参考机使用 AuxKC，不足以证明 EFI 注入可用。
 - [ ] 上游未解决的问题：长时间大量磁盘读取后可能死机（I-116），必须专项压测
 - [ ] 60 Hz 桌面合成 → 120 Hz → 亮度 → 外接显示
-- 代价：该驱动栈需要放宽 AMFI 和 SIP。基础 EFI 保持 SIP 完整，图形配置届时单独提供
+- 代价：该驱动栈需要放宽 AMFI 和 SIP。只有在助手内明确启用实验后才更改同一份配置
 
 ## 阶段 4：性能与睡眠
 

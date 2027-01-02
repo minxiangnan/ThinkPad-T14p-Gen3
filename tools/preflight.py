@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import build_efi
 import verify
+import xe_app
 
 
 def digest(stream):
@@ -68,8 +69,8 @@ def check(root, candidate, staged=None):
     identity = build_efi.checked_identity(root / 'state/smbios.json', local_json=True)
     if build_efi.saved_identity(efi / 'OC/config.plist') != identity:
         raise ValueError('预览或身份不匹配，拒绝部署')
-    # 唯一 dist/EFI 始终按完整功能图形配置重建；不再识别或接受阶段目录。
-    options = SimpleNamespace(smbios=True, graphics=True)
+    # 唯一 dist/EFI 按本机基础桌面和关闭的 XeGfx 驱动重建，不接受阶段目录。
+    options = SimpleNamespace(smbios=True, graphics=False)
     with tempfile.TemporaryDirectory(dir=root / 'dist') as tmp:
         build_efi.build(Path(tmp), options, table, identity, [])
         expected = files(Path(tmp) / 'EFI')
@@ -93,9 +94,16 @@ def package(efi, expected):
             for f in sorted(efi.rglob('*')):
                 z.write(f, f.relative_to(efi.parent).as_posix())
             z.write(script, script.name)
+            manifest.update(xe_app.write_app(z, efi, expected, build_efi.fetch('OpenCore')))
         with zipfile.ZipFile(archive) as z:
-            if {n: digest(z.open(n)) for n in z.namelist() if not n.endswith('/')} != manifest:
+            if (len(z.namelist()) != len(set(z.namelist())) or
+                    {n: digest(z.open(n)) for n in z.namelist() if not n.endswith('/')} != manifest):
                 raise ValueError('私人包回读与校验清单不符')
+            for name in ('T14p.app/Contents/MacOS/T14p', xe_app.RES + 'bin/python3.13', xe_app.RES + 'ocvalidate'):
+                if not (z.getinfo(name).external_attr >> 16) & 0o111:
+                    raise ValueError('应用缺少执行权限 ' + name)
+            if archive.stat().st_size >= 100 * 1024**2:
+                raise ValueError('部署包超过 GitHub 单文件上限')
         archive.rename(path)
     sha = digest(path.open('rb'))
     path.with_suffix('.zip.sha256').write_text(f'{sha}  {path.name}\n', encoding='ascii')

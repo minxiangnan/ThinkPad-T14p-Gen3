@@ -651,6 +651,14 @@ def c_g1_windowserver(ctx: CheckContext):
 @check("g1.display_resolution", "G1", "Built-in panel reports 3072x1920 (or 1536x960 HiDPI)", True)
 def c_g1_display(ctx: CheckContext):
     text = _sysprof(ctx, "SPDisplaysDataType")
+    # 实机基础显示时 profiler 只有 No Kext Loaded。IOFBConfig 的唯一 DM 模式前 8 字节
+    # 为小端宽高，要求同时有活动的 UEFIGraphicsFB，不能用 EDID 或任意支持模式冒充 G3。
+    if 'No Kext Loaded' in text and '0x7d51' in text.lower():
+        fb = ctx.run(['ioreg', '-r', '-c', 'UEFIGraphicsFB', '-l', '-w0'], timeout=20)
+        modes = [line for line in fb.out.splitlines() if '"IOFBConfig"' in line]
+        if (fb.rc == 0 and 'class UEFIGraphicsFB' in fb.out and 'matched, active' in fb.out
+                and len(modes) == 1 and modes[0].count('"DM"') == 1 and '"DM"=<000c000080070000' in modes[0]):
+            return 'pass', 'UEFIGraphicsFB 单一基础模式 3072×1920，未验证加速及刷新率', {'source': 'IOFBConfig'}
     if not text.strip():
         return "fail", "system_profiler SPDisplaysDataType returned nothing", None
     m = re.search(r"(3072\s*x\s*1920|1536\s*x\s*960)", text)
@@ -780,7 +788,7 @@ def c_g3_boot(ctx: CheckContext):
 
 @check("g3.xegfx_flips", "G3", "同一 WindowServer 连续两次翻转计数增长", True)
 def c_g3_flips(ctx: CheckContext):
-    # 对齐 graphics_macos.sh 的看门狗。冻结在非零数值也算失败，避免把历史帧误当成持续输出。
+    # 对齐 graphics_macos.py 的看门狗。冻结在非零数值也算失败，避免把历史帧误当成持续输出。
     samples = []
     for _ in range(3):
         if samples:

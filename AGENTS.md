@@ -52,6 +52,7 @@
 - Windows、macOS、Linux 的差异必须封装在 Python 平台适配层；核心校验、清单、哈希、回执、事务回滚逻辑只能使用 Python 标准库，不能把 Python 包装成 PowerShell 调用。
 - 低层磁盘操作默认只预演；真实写入必须显式 `--execute`，并在操作前、挂载后、发布前和卸载前复核物理磁盘、分区和 ESP 的唯一身份。不能猜测盘号或因盘符变化放宽校验。
 - 仓库只维护一套完整功能 EFI：正式输出固定为 `dist/EFI`，图形、网络、输入和其他已启用功能合并到同一份配置；不再生成或要求切换 `EFI-setup`、`EFI-graphics`、`EFI-test` 等并行 EFI。
+- **每次 EFI 改动必须备份到 `EFI_Backups`（强制）**。在更改任何 EFI 文件、构建覆盖 `dist/EFI`、更新 `deploy/21RU/` 或写入、恢复实体 EFI 前，先用 Python 把上一版完整 EFI 及对应部署文件保存至 `EFI_Backups` 的独立时间戳目录。本机 Windows 使用 `E:\EFI_Backups`，WSL 对应 `/mnt/e/EFI_Backups`。Tahoe 使用独立于引导盘的系统数据卷 `/Library/Application Support/T14pGraphics/EFI_Backups`。不得覆盖历史备份。记录来源、时间、文件清单和 SHA-256，逐文件回读核验成功才允许继续。路径不可用、空间不足、身份不明或校验失败均停止。仅保留 `dist/previous-*`、Git 历史或临时副本不能代替此备份。备份不提交。首次没有旧版时记录初始状态并保留首次通过核验的完整成品。
 - 每次修改实体 EFI 前，必须用 Python 工具在独立物理磁盘保存已验证快照；失败时用同一工具恢复上一份快照。首装仍拒绝覆盖已有 EFI，更新和恢复必须暂存、逐文件回读后再发布。
 - PowerShell 旧入口迁移完成后必须从活动目录删除，文档、测试和调用链不得继续引用；历史备份与参考目录不属于活动入口。
 

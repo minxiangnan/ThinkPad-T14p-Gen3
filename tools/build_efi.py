@@ -17,25 +17,21 @@ from pathlib import Path
 import dsdt_patches
 import madt
 import usbmap_macos
+import xe_payload
+import xe_config
+import efi_history
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE, DIST = ROOT / '.cache', ROOT / 'dist'
 SOURCES = json.loads((ROOT / 'tools/sources.json').read_text(encoding='utf-8'))
 MODEL = 'MacBookPro16,2'
 USBMAP = ROOT / 't14p-dump/usbmap.plist'   # 在 T14p 上实测生成，没有这个文件时只能用通用端口表
-# 显卡加速版（--graphics）额外使用的参数，取自 ThinkBook 14 G7+（同为 225H + 8086:7D51 + 3072x1920）在 26.7.3 上的可用配置。
-# 代价：XeGfx 是未经 Apple 签名的驱动，csr-active-config 0x0A43 放宽 SIP，amfi_get_out_of_my_way 关闭代码签名强制检查，
-# 系统防护会明显变弱。因此默认构建不启用，只有系统里已经装好 XeGfx 组件时才使用这一版。
-# SETUP_ARGS 单独列出：安装用的过渡版只放宽防护、不启用 XeGfx，这样组件装好之前仍有普通画面。
-SETUP_ARGS = ' amfi_get_out_of_my_way=0x1 ipc_control_port_options=0'
-GRAPHICS_ARGS = SETUP_ARGS + ' xegfx.irqoff_check=0 -xedisp=1 xegfx.nvram_trace=0'
-GRAPHICS_CSR = bytes.fromhex('430a0000')
 APPLE = '7C436110-AB2A-4BBB-A880-FE41995C9F82'
 # alcid=18：ALC257 的声卡布局，同为 225H + ALC257 的 ThinkBook 14 G7+ 在 26.7.3 上用它配合 SimpleHDA 正常发声。
 # msgbuf=1048576：把内核日志缓冲区加大到 1 MB，启动早期的信息不会在收集前被覆盖。
 # be201_awdl_*=0：不需要隔空类功能，关闭 AWDL，避免无线网卡周期性切换信道造成延迟抖动。
 # -vi2c-force-polling：VoodooGPIO 不支持 Arrow Lake 的 GPIO 控制器（INTC105E），触控板只能轮询。
-BOOT_ARGS = '-v keepsyms=1 debug=0x100 revpatch=sbvmm,cpuname revcpu=1 -vi2c-force-polling alcid=18 msgbuf=1048576 be201_awdl_vif=0 be201_awdl_auto=0'
+BOOT_ARGS = 'keepsyms=1 debug=0x100 revpatch=sbvmm,cpuname revcpu=1 -vi2c-force-polling alcid=18 msgbuf=1048576 be201_awdl_vif=0 be201_awdl_auto=0'
 
 # 本项目只面向 macOS Tahoe（Darwin 25），不再携带 Sequoia 驱动，见 AGENTS.md 的“目标系统”。
 TAHOE = ('25.0.0', '25.99.99')
@@ -241,6 +237,9 @@ def install_kexts(kexts, features):
         if name == 'VoodooI2C.kext':
             i2c_matcher(kexts / 'T14pI2CArrowLakeH.kext')
             add.append(kext_entry(kexts, 'T14pI2CArrowLakeH.kext', enabled, lo, hi))
+    # 预置驱动不参与首次引导，避免在 Metal 用户态尚未就绪时抢走基础显示。
+    xe_payload.drivers(kexts)
+    add.extend(kext_entry(kexts, k + '.kext', False, *TAHOE) for k in xe_config.KEXTS)
     return add
 
 
@@ -288,15 +287,14 @@ def configure(sample, kext_add, madt_table, identity, features=()):
     m['BlessOverride'], m['Entries'], m['Tools'] = [], [], [
         {'Arguments': '', 'Auxiliary': True, 'Comment': '', 'Enabled': True, 'Flavour': 'OpenShell:UEFIShell:Shell',
          'FullNvramAccess': False, 'Name': 'OpenShell', 'Path': 'OpenShell.efi', 'RealPath': False, 'TextMode': False}]
-    # 唯一完整 EFI 保持可见菜单和短倒计时，避免安装盘或 Windows 同时存在时误选入口。
+    # 多盘时避免 OpenCore 在无人看守时误选 Windows，保留已交付的手动选择。
     m['Boot'].update(HibernateMode='None', PickerMode='External', PickerVariant='Acidanthera\\GoldenGate', PickerAttributes=17,
-                     PollAppleHotKeys=True, ShowPicker=True, Timeout=10, HideAuxiliary=False)
+                     PollAppleHotKeys=True, ShowPicker=True, Timeout=0, HideAuxiliary=False)
     # PickerAttributes 17 = 1（使用卷自带图标）+ 16（允许鼠标指针）。
-    # 日志：Target 67 = 1（启用）+ 2（屏幕）+ 64（写入 EFI 分区根目录的 opencore-日期.txt）。
-    # DisplayLevel 0x80000042 = 错误 + 警告 + 一般信息；更细的级别会明显拖慢启动。
-    # ApplePanic 把内核崩溃写成 panic-日期.txt；SysReport 将固件信息写到启动分区根目录的 SysReport。
-    m['Debug'].update(AppleDebug=True, ApplePanic=True, DisableWatchDog=True, DisplayLevel=0x80000042,
-                      SysReport=True, Target=67)
+    # 21RU 的 U 盘启动实测每行调试输出反复停顿约 0.3～1 秒。保留原引导二进制和崩溃记录，
+    # 关闭逐行写盘、控制台和固件全量采集。去掉 -v 只控制 macOS 交接后的详细输出。
+    m['Debug'].update(AppleDebug=False, ApplePanic=True, DisableWatchDog=True, DisplayLevel=0x80000000,
+                      SysReport=False, Target=0)
     m['Security'].update(AllowSetDefault=True, BlacklistAppleUpdate=True, DmgLoading='Signed', ExposeSensitiveData=6,
                          ScanPolicy=0, SecureBootModel='Disabled', Vault='Optional')
 
@@ -305,15 +303,6 @@ def configure(sample, kext_add, madt_table, identity, features=()):
     nv['Add'][APPLE].update({
         'boot-args': BOOT_ARGS, 'csr-active-config': bytes(4), 'prev-lang:kbd': b'zh-Hans:252',
         'bluetoothExternalDongleFailed': bytes(1), 'bluetoothInternalControllerInfo': bytes(14)})
-    # 唯一 EFI 直接包含完整图形配置；XeGfx 用户态组件仍需在 macOS 中独立安装。
-    # 25G450 尚未完成真机验证，构建可以复现，但验收状态必须保持“待验证”。
-    nv['Add'][APPLE]['boot-args'] += GRAPHICS_ARGS
-    nv['Add'][APPLE]['csr-active-config'] = GRAPHICS_CSR
-    nv['Add'][APPLE]['xegfx-disp-bootarm'] = bytes(4)
-    # XeGfx 自己接管屏幕；无加速的 UEFIGraphicsFB 必须让位，避免两者抢显示输出。
-    for entry in k['Add']:
-        if entry['BundlePath'] == 'UEFIGraphicsFB.kext':
-            entry['Enabled'] = False
     for name in features:
         wanted, args = FEATURES[name]
         nv['Add'][APPLE]['boot-args'] += args
@@ -325,7 +314,7 @@ def configure(sample, kext_add, madt_table, identity, features=()):
     nv['Delete'].setdefault(APPLE, [])
     # 先删除再写入，保证每次启动用的都是配置里的值，而不是上次留在 NVRAM 里的旧值。
     for key in ('boot-args', 'csr-active-config', 'prev-lang:kbd', 'bluetoothExternalDongleFailed',
-                'bluetoothInternalControllerInfo'):
+                'bluetoothInternalControllerInfo', 'xegfx-disp-bootarm', 'xegfx-media-gt'):
         if key not in nv['Delete'][APPLE]:
             nv['Delete'][APPLE].append(key)
     nv['WriteFlash'] = True
@@ -527,7 +516,7 @@ def main():
     ap.add_argument('--smbios', action='store_true', help='generate a private serial/MLB/UUID/ROM')
     ap.add_argument('--local-identity', action='store_true', help='只复用本机 state/smbios.json，不生成新身份')
     ap.add_argument('--graphics', action='store_true',
-                    help='兼容旧命令；唯一 dist/EFI 始终使用完整图形配置')
+                    help='已停用，显卡实验由 Tahoe 离线助手在核对实机并备份后启用')
     ap.add_argument('--features', default='', metavar='名称,名称',
                     help='在唯一的完整 dist/EFI 中额外启用可选功能：%s' % '、'.join(FEATURES))
     a = ap.parse_args()
@@ -535,8 +524,10 @@ def main():
     for f in features:
         if f not in FEATURES:
             ap.error('未知功能 %s，可选：%s' % (f, '、'.join(FEATURES)))
+    if a.graphics:
+        ap.error('请用离线助手启用 XeGfx，不能在首装前强开加速')
     if 'sleep' in features and not a.acpi:
-        ap.error('sleep 需要显卡加速驱动负责熄屏和恢复画面，还要核对固件，请同时提供 --acpi')
+        ap.error('sleep 必须同时提供 --acpi 并单独验证显卡唤醒')
     if 'usbmap' in features and not USBMAP.is_file():
         ap.error('还没有 %s，请先在 T14p 上运行 tools/usbmap_macos.py' % USBMAP.relative_to(ROOT))
 
@@ -567,6 +558,8 @@ def main():
             sys.exit('已有私人身份；请使用 --local-identity 或 --smbios，拒绝生成第二个 preview EFI')
         output = DIST
         build(stage, a, table, previous, features)
+        if (output / 'EFI').exists():
+            efi_history.preserve(output / 'EFI', ROOT / 'deploy/21RU')
         publish(stage, output)
 
 
@@ -606,7 +599,7 @@ def build(stage, a, table, previous, features):
         sample = z.read('Docs/Sample.plist')
     kext_add = install_kexts(kexts, features)
 
-    def finish(folder, mode, features=()):
+    def finish(folder, features):
         config = folder / 'OC/config.plist'
         config.write_bytes(plistlib.dumps(configure(sample, kext_add, table, identity, features), sort_keys=False))
         verify_files(folder)
@@ -618,7 +611,15 @@ def build(stage, a, table, previous, features):
     # 只生成一份完整功能 EFI；图形配置和可选功能都直接进入这份配置。
     # 使用前必须先完成外置快照；失败时恢复上一份唯一 EFI。
     finish(efi, features)
-    print('唯一 dist/EFI 已配置为完整功能图形模式；不生成第二份 EFI')
+    # 只在临时文件里验算助手将要启用的图形配置，不发布第二套 EFI。
+    with tempfile.TemporaryDirectory(dir=stage) as tmp:
+        candidate = Path(tmp) / 'config.plist'
+        safe = plistlib.loads((efi / 'OC/config.plist').read_bytes())
+        candidate.write_bytes(plistlib.dumps(xe_config.accelerated(safe), sort_keys=False))
+        check = run_tool(oc, 'ocvalidate', str(candidate))
+        if check.returncode:
+            sys.exit(check.stdout + check.stderr)
+    print('已验证基础显示和图形实验配置。唯一 EFI 首启保持基础显示。')
     if features:
         print('唯一 dist/EFI 启用的功能：' + '、'.join(features))
     if not a.smbios:

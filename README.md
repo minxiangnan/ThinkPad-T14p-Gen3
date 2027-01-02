@@ -3,18 +3,20 @@
 联想 ThinkPad T14p Gen 3（Core Ultra 5 225H / Arc 130T）的 OpenCore 适配仓库。唯一目标是 **macOS Tahoe** 最新正式版（目前 26.7.5）日用可用，逐项修复。
 
 > [!WARNING]
-> **当前处于 v0.3 首次引导准备阶段，T14p 真机首启待测。** 安全版通过了 `ocvalidate` 和实机固件离线检查。Tahoe 26.7.5（25G450）在单核虚拟机中已启动恢复环境的 `launchd`。模拟条件和限制见[启动记录](docs/ROADMAP.md#模拟启动记录)。下表硬件信息来自 Windows 采集。
+> **机主已在 21RU 安装并进入 Tahoe 26.7.5（25G450）桌面。** 实测 14 核、3072×1920，WindowServer 使用软件合成，存在卡顿。静默启动、XeGfx 加速、120 Hz 及 7 天稳定性待复测。见[实采摘要](t14p-dump/tahoe-25G450-20270102.md)。
 
-本机 Windows + Ubuntu WSL 路径见[首装部署](docs/INSTALL.md#本机-windows-与-wsl-部署)。只用原仓库构建的 `dist/EFI`；[下载完整部署 ZIP](deploy/21RU/T14p-21RU-Tahoe-EFI.zip) · [SHA-256](deploy/21RU/T14p-21RU-Tahoe-EFI.zip.sha256) · [核对配置和身份](deploy/21RU/)。**包含本机完整 SMBIOS，不含 Apple 安装器或恢复镜像**。2027-01-02 实采 G0 和虚拟 USB 的 OpenCore 菜单通过，不代表真机启动、联网或图形加速通过。
+本机 Windows + Ubuntu WSL 路径见[首装部署](docs/INSTALL.md#本机-windows-与-wsl-部署)。只用原仓库构建的 `dist/EFI`；[下载完整部署 ZIP](deploy/21RU/T14p-21RU-Tahoe-EFI.zip) · [SHA-256](deploy/21RU/T14p-21RU-Tahoe-EFI.zip.sha256) · [核对配置和身份](deploy/21RU/)。**包含本机完整 SMBIOS，不含 Apple 安装器或恢复镜像**。网络及图形加速仍需单独验收。
+
+已装好系统时沿用原 U 盘，选择 Tahoe，无需重装。[联网恢复盘镜像](docs/INSTALL.md#本机联网恢复盘)仅用于另备介质。首次进入基础桌面无需手工装显卡驱动。多次正常启动并保留救援盘后，可从 `T14P-TAHOE` 卷解压打开 `T14p.app`，按提示授权离线显卡实验。25G450 加速未在本机验证，启用后会放宽 SIP 和 AMFI。
 
 ## 硬件与状态
 
 | 硬件 | 本机 | 方案 | 状态 |
 |---|---|---|---|
-| 引导 | BIOS R2WET44W (1.26) | OpenCore 1.0.9 DEBUG（最新版），图形菜单，日志自动写入 EFI 分区，`MacBookPro16,2` | 待首次启动 |
-| CPU | 225H，4P + 8E + 2LP-E，无超线程 | MADT 转换 + Ice Lake CPUID 仿冒 | 待测 |
-| 核显 | Arc 130T `8086:7D51` | 安全版 UEFIGraphicsFB（无加速）；加速版 EFI 和组件安装脚本已备好，待系统稳定后[安装](docs/INSTALL.md#安装显卡加速) | 待测；同款核显已在 ThinkBook 上加速成功 |
-| 屏幕 | MNE507ZA2-3，3072×1920，120 Hz | 随图形栈处理 | 待测 |
+| 引导 | BIOS R2WET44W (1.26) | OpenCore 1.0.9 DEBUG，图形菜单，默认关闭逐行日志 | 原版已进入桌面，静默启动待测 |
+| CPU | 225H，4P + 8E + 2LP-E，无超线程 | MADT 转换 + Ice Lake CPUID 仿冒 | Tahoe 实采 14 核 |
+| 核显 | Arc 130T `8086:7D51` | 首启用 UEFIGraphicsFB，五个 XeGfx 扩展默认关闭。[离线助手](docs/INSTALL.md#安装显卡加速)负责试验与回退 | 已确认软件合成，Metal 待实测 |
+| 屏幕 | MNE507ZA2-3，3072×1920，120 Hz | 随图形栈处理 | 已看到 3072×1920，120 Hz 待测 |
 | Wi-Fi | Intel BE201 `8086:7740` | [BE201 专用驱动](https://github.com/wqhqq1/Airportitlwm-BE201) 1.4.4 | 待测；作者在 26.7.3 上使用 |
 | 蓝牙 | Intel BE201 `8087:0037` | 同一套驱动的蓝牙组件 | 待测；作者在 26.7.3 上使用 |
 | 有线 | I219-V `8086:57A1` | 自行编译的 IntelMausiEthernet 3.1.0，含本型号专用补丁 | 构建核对专版，Recovery 插线下载待测 |
@@ -64,7 +66,7 @@ T14p 的固件把 USB、触控板、声卡和网卡放在条件块里，后面�
 
 3. 按[安装与回退](docs/INSTALL.md)制作 **32 GB 以上完整安装 U 盘**，把安全版 `dist/EFI` 复制到 U 盘的 EFI 分区。另接一块 128 GB 以上的外置 SSD 作为安装目标。
 
-构建脚本从各上游 Release 下载，逐个核对 SHA-256，用 OpenCore 自带的 `Sample.plist` 生成配置，最后运行 `ocvalidate`。直接使用的第三方驱动不放进仓库；需要自行编译的源码和成品在 [third_party/](third_party/README.md)。
+构建脚本从各上游 Release 下载，逐个核对 SHA-256，用 OpenCore 自带的 `Sample.plist` 生成配置，最后运行 `ocvalidate`。直接使用的第三方驱动随部署包交付；需要自行编译的源码和成品在 [third_party/](third_party/README.md)。
 
 ## 文档
 

@@ -23,11 +23,13 @@
 
 麦克风、CPU 满频和有线网卡补丁来自 [Fromnowon/ThinkBook-14-G7-IAH-Hackintosh](https://github.com/Fromnowon/ThinkBook-14-G7-IAH-Hackintosh)，睡眠来自 [S0ixStandby](https://github.com/labrouss/S0ixStandby)，指纹协议来自 [libfprint](https://gitlab.freedesktop.org/libfprint/libfprint)，改动见[第三方代码登记](../third_party/README.md)。还参考了 [samwu07/xegfx-thinkbook14plus-mtl](https://github.com/samwu07/xegfx-thinkbook14plus-mtl)。感谢以上作者及 acidanthera、VoodooI2C、OpenIntelWireless、USBToolBox 等项目。
 
-## 显卡加速组件（安装时下载，不收录）
+## 显卡加速与离线助手
 
-`tools/graphics_macos.sh` 固定以下版本并核对 SHA-256，未做修改：
+`tools/sources.json` 固定以下发行版及 SHA-256。准备机在打包时提取指定文件，目标机不下载。
 
 | 来源 | 版本 | 使用的部分 | SHA-256 |
 |---|---|---|---|
 | [ThinkBook 14 G7+ IAH](https://github.com/SorasakiHinaHusband/ThinkBook-14-G7-IAH-225H-Hackintosh/releases/tag/v2026.12.29) | v2026.12.29 | XeGfx、XeGfxAccel、XeGfxDisplay、XeMTLDriver 主体 | `6d78e0b041a89655805a93e48130d5cc0333aacabbd253b937fec7dca0f20ffc` |
 | [HONOR MagicBook Art 14](https://github.com/change-48/HONOR-MagicBook-Art-14-2025-Hackintosh/releases/tag/v1.1.0) | v1.1.0 | Vulkan 库、libdrm、着色器翻译器与缓存、XeGfxAGDC、XeGfxIntelFB | `2396bd8fdbc3a7daa8a52e2592aa0e1b097e6eeab9ad008acd0e5eb477f1dc05` |
+
+上游许可与离线 Python 运行库见[第三方登记](../third_party/README.md)。参考机在 25G342 使用 AuxKC；本机预置驱动直接由 OpenCore 注入的途径尚无 25G450 实机证据。上游两个包没有提供完整的 XeMTLDriver 插件元数据，本项目根据 XeGfxAccel 声明组合文件并在本机重签，尚待实测。

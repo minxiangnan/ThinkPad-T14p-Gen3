@@ -2,16 +2,17 @@
 
 依据 `t14p-dump/report.txt`（2027-01-01，BIOS R2WET44W 1.26）。目标是每一项都能在 Tahoe 中使用，直到解决为止。
 
-状态含义：**已准备** = 驱动或补丁已放进 EFI，等待实测；**可选** = 已开发并通过离线检查，默认关闭，按[逐项启用](INSTALL.md#逐项启用可选功能)的顺序实测；**待开发** = 还没有可用方案；**无需驱动** = macOS 不使用，缺少驱动不影响任何功能。**目前没有一项在 T14p 上实测通过。**
+状态含义：**已准备** = 驱动或补丁已放进 EFI，等待实测；**可选** = 已开发并通过离线检查，默认关闭，按[逐项启用](INSTALL.md#逐项启用可选功能)的顺序实测；**待开发** = 还没有可用方案；**无需驱动** = macOS 不使用，缺少驱动不影响任何功能。[首启实采摘要](../t14p-dump/tahoe-25G450-20270102.md)记录了原配置的桌面状态。
 
 ## 直接影响使用
 
 | 硬件 | ID | 方案 | 状态 |
 |---|---|---|---|
-| UEFI 引导 | R2WET44W 1.26 | OpenCore 1.0.9 DEBUG、OpenCanopy | 25G450 虚拟 USB 盘进入内核后在 CPU 初始化时崩溃。单核对照另从 APFS 卷进入用户态，见[启动记录](ROADMAP.md#模拟启动记录)。真机首启待测 |
-| CPU 225H | | MADT 转换、CPUID 仿冒 | BIOS 1.26 的 14 组 APIC ID 与处理器 UID 已离线核对，ACPICA 模拟中 14 组 PRxx 与 CPxx 的 UID 一致。全部核心上线待 Tahoe 实测。CPU 传感器（`sensors`）和满频（`hwp`）分别可选 |
-| 核显 Arc 130T | `8086:7D51` | 安全版无加速；加速用 XeGfx | 首装用 UEFIGraphicsFB。加速版看门狗检查持续翻转，26.7.5 的加速兼容性与回退待实测 |
-| 屏幕 3072×1920 120 Hz | `LEN41E2` | 随核显；亮度用 PNLF 表 | 待加速后验证 |
+| UEFI 引导 | R2WET44W 1.26 | OpenCore 1.0.9 DEBUG、OpenCanopy | 原配置已进入 25G450 桌面。新配置关闭详细输出与 SysReport，实机耗时待复测 |
+| CPU 225H | | MADT 转换、CPUID 仿冒 | BIOS 1.26 的 14 组 APIC ID 与处理器 UID 已离线核对，ACPICA 模拟中 14 组 PRxx 与 CPxx 的 UID 一致。25G450 报告物理核和逻辑核均为 14。CPU 传感器（`sensors`）和满频（`hwp`）分别可选 |
+| 核显 Arc 130T | `8086:7D51` | UEFIGraphicsFB 首启，五个 XeGfx 扩展预置关闭 | 实机为软件合成，Metal 设备创建失败。离线助手和快照回退已做目录模拟。25G450 上 EFI 注入、Metal、看门狗及恢复均待实测 |
+| 屏幕 3072×1920 120 Hz | `LEN41E2` | 随核显；亮度用 PNLF 表 | 已确认 3072×1920。持续翻转不足以证明 120 Hz 或 Metal 渲染正确 |
+| 引导 U 盘 | Fanxiang F379Pro | GPT 第 2 分区 T14P-TAHOE，FAT32 | 旧版可启动。新配置与离线包已回读，待试启 |
 | NVMe | `1CC4:6C14` | 系统自带 | 已准备 |
 | 有线 I219-V | `8086:57A1` | 自编译 IntelMausiEthernet，含 57A1 专用补丁 | 原报告 Error；2027-01-02 Windows PnP OK、链路断开。专版文件核验通过，Tahoe 插线、DHCP 和安装器下载待测 |
 | Wi-Fi BE201 | `8086:7740` | BE201 专用驱动 | 已准备 |

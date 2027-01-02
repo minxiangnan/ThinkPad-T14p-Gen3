@@ -1,8 +1,8 @@
 # 日志与排错
 
-EFI 使用 OpenCore 1.0.9 DEBUG 版，调试和日志默认全部打开。
+保留 OpenCore 1.0.9 DEBUG 二进制。日常启动关闭屏幕调试、逐行写盘、AppleDebug、SysReport 和 `-v`，保留 ApplePanic、`keepsyms=1` 与 `debug=0x100`。原版详细日志见[实机基线](../t14p-dump/tahoe-25G450-20270102.md)。
 
-## 自动保存的内容
+## 原版调试记录（当前仅保留崩溃记录）
 
 | 文件 | 位置 | 内容 |
 |---|---|---|
@@ -30,13 +30,11 @@ sudo bash tools/collect_macos.sh
 
 ## 图形菜单
 
-- 安全版显示恢复镜像和工具，等待手动选择。用方向键选安装项，按回车。过渡版和加速版保留 10 秒倒计时，空格可显示辅助项。
+- 安全版显示恢复镜像和工具，等待手动选择。用方向键选安装项，按回车。已安装系统时选择 Tahoe，不要选带 dmg 的恢复入口。
 - 看到 `Already started` 时检查 `EFI/BOOT/.contentVisibility`。它应为 8 字节的 `Disabled`，复制时漏掉隐藏文件会让 OpenCore 菜单列出自身。
 - 资源缺失时会自动退回文字菜单，不影响启动。
 
 ## 唯一完整 EFI
 
 仓库只维护一个 `dist/EFI`，图形、网络、输入和已启用功能都合并在同一份配置中。
-修改实体 ESP 前先执行 `python windows/efi.py backup --disk <外置盘> --execute`，失败时
-使用同一入口的 `restore` 恢复历史快照。25G450 的 XeGfx 仍必须以真机日志和 Metal
-探针验收，离线构建通过不能写成已修复。
+实体 EFI 改动前在 `EFI_Backups` 留下经过验证的独立物理盘快照。本机 U 盘可从 Windows 使用[实测引导盘恢复入口](INSTALL.md#本机已经安装好-tahoe)。25G450 的 XeGfx 仍须通过真机日志和 Metal 探针验收。
