@@ -30,13 +30,16 @@ def authorize(action):
         repeat with arg in argv
             set cmd to cmd & " " & quoted form of (contents of arg)
         end repeat
-        return do shell script cmd with administrator privileges
+        with timeout of 3600 seconds
+            return do shell script cmd with administrator privileges
+        end timeout
     end run'''
     args = [str(RES / 'bin/python3.13'), '-I', '-B', str(RES / 'tools/graphics_macos.py'), action, '--execute']
     if action == 'install':
         args.append('--experimental-25G450')
+    # 解压缓存、重签大体积 LLVM 并逐文件回读，软件合成下会超过 do shell script 的默认超时。
     result = subprocess.run(['/usr/bin/osascript', '-e', code, '--', *args], text=True,
-                            encoding='utf-8', errors='strict', capture_output=True)
+                            encoding='utf-8', errors='strict', capture_output=True, timeout=3700)
     dialog((result.stderr or result.stdout).strip()[-900:] or '请查看本机图形日志。')
 
 

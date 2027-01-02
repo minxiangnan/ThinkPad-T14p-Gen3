@@ -89,6 +89,15 @@ class Graphics(unittest.TestCase):
 
         with patch.object(disk, 'media', side_effect=records), patch('builtins.open', side_effect=AssertionError('禁止读取裸盘')):
             self.assertEqual(disk.registry_identity('disk3s2', reported, parent), disk.USB)
+        # diskutil 在部分外部 FAT32 卷上不返回整盘 DiskUUID，但分区 GUID 和 GPT 字段仍完整。
+        without_disk_uuid = dict(parent)
+        without_disk_uuid.pop('DiskUUID')
+        with patch.object(disk, 'media', side_effect=records):
+            self.assertEqual(disk.registry_identity('disk3s2', reported, without_disk_uuid), disk.USB)
+        wrong_parent = dict(parent, DiskUUID='00000000-0000-0000-0000-000000000000')
+        with patch.object(disk, 'media', side_effect=records):
+            with self.assertRaises(ValueError):
+                disk.registry_identity('disk3s2', reported, wrong_parent)
         for key, value in [('UUID', '00000000-0000-0000-0000-000000000000'), ('Base', 0), ('Writable', False)]:
             changed = dict(leaf, **{key: value})
             with patch.object(disk, 'media', side_effect=lambda name: whole if name == 'disk3' else changed):

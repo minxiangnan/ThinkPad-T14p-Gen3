@@ -46,6 +46,8 @@ class FirstLoginEncoding(unittest.TestCase):
             self.module.authorize('install')
         self.assertEqual(run.call_args.kwargs['encoding'], 'utf-8')
         self.assertEqual(run.call_args.kwargs['errors'], 'strict')
+        self.assertEqual(run.call_args.kwargs['timeout'], 3700)
+        self.assertIn('with timeout of 3600 seconds', run.call_args.args[0][2])
         dialog.assert_called_once_with('完成')
 
     def test_runner_decodes_chinese_text(self):

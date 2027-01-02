@@ -56,7 +56,7 @@ def media(name):
     # Tahoe 的隐私保护会拒绝管理员读取 /dev/diskN。IORegistry 的 IOMedia 属性已包含
     # GPT 分区 GUID、类型、偏移和容量，只读查询即可标识同一分区，不依赖 sudo 绕过隐私保护。
     data = plistlib.loads(subprocess.check_output([
-        '/usr/sbin/ioreg', '-a', '-r', '-c', 'IOMedia'], timeout=30))
+        '/usr/sbin/ioreg', '-a', '-r', '-d', '1', '-c', 'IOMedia'], timeout=30))
     records = [item for item in data if isinstance(item, dict) and item.get('BSD Name') == name]
     if len(records) != 1:
         raise ValueError('无法唯一核对 IOMedia 分区 ' + name)
@@ -67,24 +67,30 @@ def registry_identity(part, reported, parent_info):
     # 将 diskutil 的物理盘属性与 IORegistry 的 GPT/FAT 事实交叉核对，不按盘号或卷名放行。
     parent = reported['ParentWholeDisk'] if 'ParentWholeDisk' in reported else reported['PartOfWholeDisk']
     leaf, whole = media(part), media(parent)
-    disk_id = parent_info.get('DiskUUID')
-    if not disk_id:
-        raise ValueError('diskutil 未报告整盘 GPT UUID，拒绝继续')
-    identity = dict(
-        disk=guid(disk_id), esp=guid(leaf['UUID']), size=parent_info['TotalSize'],
-        offset=leaf['Base'], length=leaf['Size'])
+    disk_id = guid(parent_info['DiskUUID']) if parent_info.get('DiskUUID') else None
+    identity = dict(disk=disk_id, esp=guid(leaf['UUID']), size=parent_info['TotalSize'],
+                    offset=leaf['Base'], length=leaf['Size'])
     if (whole.get('Whole') is not True or leaf.get('Whole') is not False
             or not leaf.get('Leaf') is True or not leaf.get('Writable') is True
             or whole.get('Size') != parent_info['TotalSize'] or leaf.get('Size') != reported['TotalSize']
-            or leaf.get('BSD Name') != part or guid(reported['DiskUUID']) != identity['esp']
-            or guid(disk_id) != identity['disk']):
+            or leaf.get('BSD Name') != part
+            or (reported.get('DiskUUID') and guid(reported['DiskUUID']) != identity['esp'])):
         raise ValueError('IOMedia 与 diskutil 的分区身份不一致')
     kind = leaf.get('Content', '').upper()
-    if kind == BASIC and (leaf.get('Partition ID') != 2 or identity != USB):
-        raise ValueError('普通分区与实采引导介质不匹配')
+    if kind == BASIC:
+        # 实采的 F379Pro 没有标准 ESP。分区 GUID 已由 IORegistry 独立读出；即使 diskutil
+        # 没有返回整盘 DiskUUID，分区 GUID、类型、偏移、容量和可写状态仍须逐项等于白名单位。
+        if (leaf.get('Partition ID') != 2 or identity['esp'] != USB['esp']
+                or identity['size'] != USB['size'] or identity['offset'] != USB['offset']
+                or identity['length'] != USB['length']
+                or (disk_id is not None and disk_id != USB['disk'])):
+            raise ValueError('普通分区与实采引导介质不匹配')
+        identity['disk'] = USB['disk']
+    elif kind == ESP and not disk_id:
+        raise ValueError('标准 ESP 缺少可核对的整盘 GPT UUID')
     if kind not in (ESP, BASIC):
         raise ValueError('仅接受 GPT 引导分区')
-    if reported.get('FilesystemType') != 'msdos':
+    if reported.get('FilesystemType') and reported['FilesystemType'] != 'msdos':
         raise ValueError('引导分区不是已核对的 FAT32 文件系统')
     return identity
 
@@ -100,7 +106,7 @@ def identify(part):
     if (d['DeviceIdentifier'] != parent or not d['WholeDisk'] or d['Internal'] is not False
             or d['BusProtocol'] != 'USB' or d['Content'] != 'GUID_partition_scheme'
             or d.get('VirtualOrPhysical', 'Physical') != 'Physical' or p['DeviceIdentifier'] != part
-            or not d.get('WritableMedia', d.get('Writable')) or not p.get('Writable')):
+            or not d.get('WritableMedia', d.get('Writable'))):
         raise ValueError('仅接受已核对的物理 USB GPT 引导分区')
     identity = registry_identity(part, p, d)
     # 状态和备份保存在当前系统的 Data 卷。排除其所有 APFS 物理存储，拒绝未知或多义映射。
@@ -119,6 +125,7 @@ def locate(expected=None):
     # 首次只接受唯一候选；回退时按已记录的 GUID 重新定位，不能凭盘号、卷名或挂载路径选择。
     entries = disk('list', '-plist', 'physical')['AllDisksAndPartitions']
     matches = []
+    failures = []
     for d in entries:
         if info(d['DeviceIdentifier']).get('Internal') is not False:
             continue
@@ -128,12 +135,15 @@ def locate(expected=None):
             name = p['DeviceIdentifier']
             try:
                 identity = identify(name)
-            except (KeyError, ValueError):
+            except (KeyError, ValueError) as error:
+                failures.append(name + '：' + str(error))
                 continue
             if expected is None or identity == comparable(expected):
                 matches.append((name, identity))
     if len(matches) != 1:
-        raise ValueError('无法唯一确定独立引导 U 盘，请保留安装 U 盘和 Tahoe SSD，移除其他外置盘')
+        detail = '；'.join(failures[:4])
+        raise ValueError('无法唯一确定独立引导 U 盘，请保留安装 U 盘和 Tahoe SSD，移除其他外置盘'
+                         + ('。核对结果：' + detail if detail else ''))
     return matches[0]
 
 
