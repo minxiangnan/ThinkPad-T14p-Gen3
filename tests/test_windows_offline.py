@@ -44,14 +44,18 @@ class TopologyTest(unittest.TestCase):
 
 class OfflineIntegrationTest(unittest.TestCase):
     def setUp(self):
-        src = ROOT / 'state/g0'
-        if not (src / 'windows-evidence.json').is_file():
-            self.skipTest('需要本机 Windows 原始快照')
+        src = ROOT / 't14p-dump/windows-21ru'
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.dump = self.root / 'state/g0'
-        shutil.copytree(src, self.dump)
+        # 仅使用仓库已有的九张同机原表，不能拿 WSL 虚拟拓扑或其他机器的固件补齐。
+        (self.dump / 'acpi').mkdir(parents=True)
+        for sig in ('DSDT', 'APIC', 'MCFG', 'ECDT', 'DMAR', 'FACP', 'LPIT', 'HPET', 'NHLT'):
+            shutil.copyfile(ROOT / 't14p-dump/acpi' / (sig.lower() + '.dat'), self.dump / 'acpi' / (sig + '.aml'))
+        for name in ('windows-host.json', 'windows-evidence.json'):
+            shutil.copyfile(src / name, self.dump / name)
+        shutil.copytree(src / 'edid', self.dump / 'edid')
         shutil.copytree(ROOT / 'config', self.root / 'config')
 
     def invoke(self, name, *args, expected=0):

@@ -1,0 +1,34 @@
+{
+  "model": "21RUA001CD",
+  "physical_memory_bytes": 102531710976,
+  "firmware_serial": "PF5LE60A",
+  "hardware_uuid": "A63443F5-882D-4545-96C9-C85309B78730",
+  "board": [
+    {
+      "Manufacturer": "LENOVO",
+      "Product": "21RUA001CD",
+      "Version": "SDK0T76479 WIN",
+      "SerialNumber": "L1HF5470019"
+    }
+  ],
+  "memory": [
+    {
+      "DeviceLocator": "Controller0-ChannelA-DIMM0",
+      "Manufacturer": "Micron Technology",
+      "PartNumber": "CT48G56C46S5.M16B1  ",
+      "SerialNumber": "EB400A5D",
+      "Capacity": 51539607552,
+      "Speed": 5600,
+      "ConfiguredClockSpeed": 5600
+    },
+    {
+      "DeviceLocator": "Controller1-ChannelA-DIMM0",
+      "Manufacturer": "Micron Technology",
+      "PartNumber": "CT48G56C46S5.M16B1  ",
+      "SerialNumber": "EB401CDE",
+      "Capacity": 51539607552,
+      "Speed": 5600,
+      "ConfiguredClockSpeed": 5600
+    }
+  ]
+}

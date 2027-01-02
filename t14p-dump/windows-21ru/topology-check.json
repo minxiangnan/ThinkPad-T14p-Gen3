@@ -1,0 +1,42 @@
+{
+  "source": "Windows ACPI MADT + WSL2 /proc/cpuinfo",
+  "physical_madt_sha256": "6d8d0e3b1c06c3e1b3b0f40e471aae695238348438c44ed001f844833cdabd75",
+  "physical_x2apic_slots": 48,
+  "physical_enabled_count": 14,
+  "physical_enabled_ids": [
+    0,
+    8,
+    16,
+    18,
+    20,
+    22,
+    24,
+    26,
+    28,
+    30,
+    32,
+    40,
+    64,
+    66
+  ],
+  "wsl_kernel": "6.18.58.1-microsoft-standard-WSL2",
+  "wsl_apic_ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+  ],
+  "same_ids": false,
+  "g0_pass_claimed": false,
+  "note": "原分析器将所有槽位计为启用数，此处按 MADT Flags bit 0 区分；WSL 拓扑不能替代本机。"
+}

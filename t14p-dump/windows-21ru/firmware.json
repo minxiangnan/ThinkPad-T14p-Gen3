@@ -1,0 +1,188 @@
+{
+  "source": "Windows firmware API + PnP + cached display EDID; NOT Linux Live G0",
+  "collected_utc": "2027-01-02T03:40:39.918920+00:00",
+  "acpi_signatures": {
+    "DBGP": 1,
+    "MCFG": 1,
+    "FACP": 1,
+    "APIC": 1,
+    "DMAR": 1,
+    "HPET": 1,
+    "FPDT": 1,
+    "SSDT": 26,
+    "DTPR": 1,
+    "TPM2": 1,
+    "ECDT": 1,
+    "LPIT": 1,
+    "WSMT": 1,
+    "DBG2": 1,
+    "NHLT": 1,
+    "MSDM": 1,
+    "BATB": 1,
+    "SDEV": 1,
+    "PHAT": 1,
+    "BGRT": 1,
+    "UEFI": 1
+  },
+  "acpi": {
+    "DSDT.aml": {
+      "bytes": 420655,
+      "checksum_ok": true,
+      "oem": "LENOVO",
+      "table_id": "ICL"
+    },
+    "APIC.aml": {
+      "bytes": 856,
+      "checksum_ok": true,
+      "oem": "LENOVO",
+      "table_id": "TP-R2W"
+    },
+    "FACP.aml": {
+      "bytes": 276,
+      "checksum_ok": true,
+      "oem": "LENOVO",
+      "table_id": "TP-R2W"
+    },
+    "DMAR.aml": {
+      "bytes": 152,
+      "checksum_ok": true,
+      "oem": "LENOVO",
+      "table_id": "TP-R2W"
+    },
+    "HPET.aml": {
+      "bytes": 56,
+      "checksum_ok": true,
+      "oem": "LENOVO",
+      "table_id": "TP-R2W"
+    },
+    "MCFG.aml": {
+      "bytes": 60,
+      "checksum_ok": true,
+      "oem": "LENOVO",
+      "table_id": "TP-R2W"
+    },
+    "LPIT.aml": {
+      "bytes": 204,
+      "checksum_ok": true,
+      "oem": "LENOVO",
+      "table_id": "TP-R2W"
+    },
+    "ECDT.aml": {
+      "bytes": 83,
+      "checksum_ok": true,
+      "oem": "LENOVO",
+      "table_id": "TP-R2W"
+    },
+    "NHLT.aml": {
+      "bytes": 2400,
+      "checksum_ok": true,
+      "oem": "LENOVO",
+      "table_id": "TP-R2W"
+    },
+    "SSDT-first.aml": {
+      "bytes": 302,
+      "checksum_ok": true,
+      "oem": "LENOVO",
+      "table_id": "TxtSsdt\u0000"
+    }
+  },
+  "dsdt_strings_only": {
+    "PC00": true,
+    "LPCB": true,
+    "KBD_": true,
+    "PS2K": false,
+    "GFX0": true,
+    "I2C0": true,
+    "ELAN0676": true,
+    "INTC105E": true,
+    "GPRW": true,
+    "BAT0": true,
+    "BAT1": true,
+    "PNP0C50": true
+  },
+  "madt": {
+    "entries": {
+      "9": 48,
+      "1": 1,
+      "2": 2,
+      "10": 1
+    },
+    "enabled": [
+      {
+        "apic_id": 0,
+        "uid": 0
+      },
+      {
+        "apic_id": 8,
+        "uid": 1
+      },
+      {
+        "apic_id": 32,
+        "uid": 10
+      },
+      {
+        "apic_id": 40,
+        "uid": 11
+      },
+      {
+        "apic_id": 16,
+        "uid": 2
+      },
+      {
+        "apic_id": 18,
+        "uid": 3
+      },
+      {
+        "apic_id": 20,
+        "uid": 4
+      },
+      {
+        "apic_id": 22,
+        "uid": 5
+      },
+      {
+        "apic_id": 24,
+        "uid": 6
+      },
+      {
+        "apic_id": 26,
+        "uid": 7
+      },
+      {
+        "apic_id": 28,
+        "uid": 8
+      },
+      {
+        "apic_id": 30,
+        "uid": 9
+      },
+      {
+        "apic_id": 64,
+        "uid": 12
+      },
+      {
+        "apic_id": 66,
+        "uid": 13
+      }
+    ]
+  },
+  "edid": [
+    {
+      "panel": "LEN41E2",
+      "bytes": 256,
+      "checksum_ok": true,
+      "modes": [
+        [
+          3072,
+          1920,
+          60.001
+        ],
+        [
+          3072,
+          1920,
+          120.0
+        ]
+      ]
+    }
+  ]
+}

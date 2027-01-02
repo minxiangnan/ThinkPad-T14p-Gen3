@@ -1,0 +1,130 @@
+{
+  "generated_at_utc": "2026-12-30T07:41:00Z",
+  "computer": {
+    "manufacturer": "LENOVO",
+    "model": "21RUA001CD",
+    "system_family": "ThinkPad T14p Gen 3",
+    "total_memory_gb": 95.5
+  },
+  "bios": {
+    "version": "R2WET44W (1.26 )",
+    "release_date": "2026-06-30"
+  },
+  "cpu": {
+    "name": "Intel(R) Core(TM) Ultra 5 225H",
+    "cores": 14,
+    "logical_processors": 14,
+    "max_clock_mhz": 1700
+  },
+  "disks": [
+    {
+      "number": 0,
+      "friendly_name": "UMIS RPJYJ1T24MML1AWQ",
+      "serial": "5CDF_B805_3130_2F09.",
+      "size_gb": 953.9,
+      "partition_style": "GPT",
+      "bus_type": "NVMe",
+      "is_boot": true,
+      "is_system": true,
+      "is_readonly": false,
+      "partitions": [
+        {
+          "partition": 1,
+          "drive_letter": null,
+          "size_gb": 0.254,
+          "type": "System",
+          "gpt_type": "{c12a7328-f81f-11d2-ba4b-00a0c93ec93b}",
+          "offset": 1048576
+        },
+        {
+          "partition": 2,
+          "drive_letter": null,
+          "size_gb": 0.016,
+          "type": "Reserved",
+          "gpt_type": "{e3c9e316-0b5c-4db8-817d-f92df00215ae}",
+          "offset": 273678336
+        },
+        {
+          "partition": 3,
+          "drive_letter": "C",
+          "size_gb": 499.999,
+          "type": "Basic",
+          "gpt_type": "{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}",
+          "offset": 290455552
+        },
+        {
+          "partition": 4,
+          "drive_letter": "D",
+          "size_gb": 451.646,
+          "type": "Basic",
+          "gpt_type": "{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}",
+          "offset": 537161367552
+        },
+        {
+          "partition": 5,
+          "drive_letter": null,
+          "size_gb": 1.953,
+          "type": "Recovery",
+          "gpt_type": "{de94bba4-06d1-4d40-a16a-bfd50179d6ac}",
+          "offset": 1022112038912
+        }
+      ]
+    }
+  ],
+  "gpus": [
+    {
+      "name": "Intel(R) Arc(TM) 130T GPU (48GB)",
+      "pnp_device_id": "PCI\\VEN_8086&DEV_7D51&SUBSYS_512D17AA&REV_03\\3&11583659&1&10",
+      "driver_version": "32.0.101.8991",
+      "video_processor": "Intel(R) Arc(TM) 130T GPU (48GB) Family",
+      "adapter_ram_mb": 4095
+    }
+  ],
+  "network_adapters": [
+    {
+      "name": "WLAN 2",
+      "interface_description": "Intel(R) Wi-Fi 7 BE201 320MHz",
+      "status": "Not Present",
+      "mac": "",
+      "link_speed": "0 bps",
+      "if_index": 27,
+      "mac_address_from_registry": null
+    },
+    {
+      "name": "WLAN",
+      "interface_description": "Intel(R) Wi-Fi 7 BE201 320MHz",
+      "status": "Up",
+      "mac": "9C-B1-50-7B-BE-7F",
+      "link_speed": "1.2 Gbps",
+      "if_index": 25,
+      "mac_address_from_registry": null
+    },
+    {
+      "name": "WLAN 4",
+      "interface_description": "Intel(R) Wi-Fi 7 BE201 320MHz",
+      "status": "Not Present",
+      "mac": "9E-B1-50-7B-BE-80",
+      "link_speed": "0 bps",
+      "if_index": 21,
+      "mac_address_from_registry": null
+    },
+    {
+      "name": "以太网",
+      "interface_description": "Intel(R) Ethernet Connection (24) I219-V",
+      "status": "Not Present",
+      "mac": "C8-53-09-B7-87-30",
+      "link_speed": "0 bps",
+      "if_index": 16,
+      "mac_address_from_registry": null
+    },
+    {
+      "name": "蓝牙网络连接",
+      "interface_description": "Bluetooth Device (Personal Area Network)",
+      "status": "Disconnected",
+      "mac": "9C-B1-50-7B-BE-83",
+      "link_speed": "3 Mbps",
+      "if_index": 7,
+      "mac_address_from_registry": null
+    }
+  ]
+}

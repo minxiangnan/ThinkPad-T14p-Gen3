@@ -1,0 +1,221 @@
+{
+  "acpi/APIC.aml": {
+    "matches": [
+      "apic.dat"
+    ],
+    "sha256": "6d8d0e3b1c06c3e1b3b0f40e471aae695238348438c44ed001f844833cdabd75"
+  },
+  "acpi/DMAR.aml": {
+    "matches": [
+      "dmar.dat"
+    ],
+    "sha256": "caa7a35b059dd5312025aad0018715e75c2e2def4f5057a89a16dd8c9616898b"
+  },
+  "acpi/DSDT.aml": {
+    "matches": [
+      "dsdt.dat"
+    ],
+    "sha256": "142abbd4241c388a03810a7800e516df9b0406fc2e2057a8b687a65be6d37d1d"
+  },
+  "acpi/ECDT.aml": {
+    "matches": [
+      "ecdt.dat"
+    ],
+    "sha256": "6bf394642c7dbb8c35f82b948b91590c9d87b7db409e198c4cd57bbddb4b1f47"
+  },
+  "acpi/FACP.aml": {
+    "matches": [
+      "facp.dat"
+    ],
+    "sha256": "c1a8444164c93d30b910540e5b44c29964c15b39f9e27d906bd21e90455b5e54"
+  },
+  "acpi/HPET.aml": {
+    "matches": [
+      "hpet.dat"
+    ],
+    "sha256": "d269db409941ab0314d22a9d659a02c9e35f1b54d81bd6c93f053ef14bf82247"
+  },
+  "acpi/LPIT.aml": {
+    "matches": [
+      "lpit.dat"
+    ],
+    "sha256": "776d544eb91aaf38215d69cfbd892dab689cd1df9724c6220365a4aa64920615"
+  },
+  "acpi/MCFG.aml": {
+    "matches": [
+      "mcfg.dat"
+    ],
+    "sha256": "ceda8f5dd122f6f36833d10353670b345659ae1d15953df277f70cfa8a0fee72"
+  },
+  "acpi/NHLT.aml": {
+    "matches": [
+      "nhlt.dat"
+    ],
+    "sha256": "95b125abdcb41920a85ea7bcb40ccdd628e5e8fc51b1a7c1b84d9fb34214d721"
+  },
+  "acpi/SSDT-first.aml": {
+    "matches": [
+      "ssdt23.dat",
+      "ssdt26.dat"
+    ],
+    "sha256": "6484ea7a2c4004008f41db25c674e576b0120ad742b9402cafa63827e00fdd88"
+  },
+  "ssdt-registry/SSD1.aml": {
+    "matches": [
+      "ssdt1.dat"
+    ],
+    "sha256": "7cdada24239be2bc36ace0b09d936b062e1c44adb164680e9d401c3e8ada6db7"
+  },
+  "ssdt-registry/SSD2.aml": {
+    "matches": [
+      "ssdt2.dat"
+    ],
+    "sha256": "d631149a253cfac5614519757719ddf54b37622799dc69c2809081f08d0f198b"
+  },
+  "ssdt-registry/SSD3.aml": {
+    "matches": [
+      "ssdt3.dat"
+    ],
+    "sha256": "32ba9bfa3adb53f9b8a9f62da653c46b531e2f0bc5abd787ee451cb0a3d1c4c0"
+  },
+  "ssdt-registry/SSD4.aml": {
+    "matches": [
+      "ssdt4.dat"
+    ],
+    "sha256": "36a4663417332bfaa56dd4a43cfd9cb5e7b05b7be6bc81b8da3c3281fb9919a2"
+  },
+  "ssdt-registry/SSD5.aml": {
+    "matches": [
+      "ssdt5.dat"
+    ],
+    "sha256": "08a6d8b7c375eb71dc0edee27c242e59cfe23975b7f51e0507c28b7107197530"
+  },
+  "ssdt-registry/SSD6.aml": {
+    "matches": [
+      "ssdt6.dat"
+    ],
+    "sha256": "ddaaaade33e373282935975955bfa79e87b935d97d357e1564750a274864e619"
+  },
+  "ssdt-registry/SSD7.aml": {
+    "matches": [
+      "ssdt7.dat"
+    ],
+    "sha256": "93a862b299e8b45400ba277279b14ff417a4b5f9342784b4bfee96dc251a39b8"
+  },
+  "ssdt-registry/SSD8.aml": {
+    "matches": [
+      "ssdt8.dat"
+    ],
+    "sha256": "7acb4f7e935ca89dcda685c5ecf51a5c9beb1126ce4ca651d2c440cb6a2ecf1d"
+  },
+  "ssdt-registry/SSD9.aml": {
+    "matches": [
+      "ssdt9.dat"
+    ],
+    "sha256": "dddee4a275c2e5213a3c95d4de51d0f6da21d014387c26bb9a5416c8c7cab01b"
+  },
+  "ssdt-registry/SSDA.aml": {
+    "matches": [
+      "ssdt10.dat"
+    ],
+    "sha256": "a021afe30b42d519afd4448e5c89995b6d797d8a1d4030e913c77267c4674f46"
+  },
+  "ssdt-registry/SSDB.aml": {
+    "matches": [
+      "ssdt11.dat"
+    ],
+    "sha256": "43a55212aa7bbc1a66318e7f7fb589162c713a546304e4c0706dd8eaf346d5ca"
+  },
+  "ssdt-registry/SSDC.aml": {
+    "matches": [
+      "ssdt12.dat"
+    ],
+    "sha256": "7ce1fde6ee14c07679f94816538a389c1c67b2a76dff5064cf97a5b9fd3975cd"
+  },
+  "ssdt-registry/SSDD.aml": {
+    "matches": [
+      "ssdt13.dat"
+    ],
+    "sha256": "766040365a2396b6a21c3e2ca903ef40d786406547aca46b5858a73e0fcf583d"
+  },
+  "ssdt-registry/SSDE.aml": {
+    "matches": [
+      "ssdt14.dat"
+    ],
+    "sha256": "0548ac4719a1cd35854b92de16f2a8152ee48c3aa927637ea1df86055c2c1c0f"
+  },
+  "ssdt-registry/SSDF.aml": {
+    "matches": [
+      "ssdt15.dat"
+    ],
+    "sha256": "db5705430604ceacd49d4b383a82cf39343ec052fa3d56088fadd2eaac231cd3"
+  },
+  "ssdt-registry/SSDG.aml": {
+    "matches": [
+      "ssdt16.dat"
+    ],
+    "sha256": "49eb4da6709c4813ce7c99ffd9640e9460bf1d00673bb20475c344816ac77eea"
+  },
+  "ssdt-registry/SSDH.aml": {
+    "matches": [
+      "ssdt17.dat"
+    ],
+    "sha256": "822aab154c8d531d867bcd075b99f163c4f71ae6eb7e7fff3d4a4afefca3c752"
+  },
+  "ssdt-registry/SSDI.aml": {
+    "matches": [
+      "ssdt18.dat"
+    ],
+    "sha256": "f4eb98df8f23601730a88a08cbc5e09e3779dcdae9f2dac7b73dbf5c69202c51"
+  },
+  "ssdt-registry/SSDJ.aml": {
+    "matches": [
+      "ssdt19.dat"
+    ],
+    "sha256": "aef42793638c7ff95b8efefa3a6806565f0018876d8ae08ef345a361d7c74def"
+  },
+  "ssdt-registry/SSDK.aml": {
+    "matches": [
+      "ssdt20.dat"
+    ],
+    "sha256": "635c50911a86999c9fa999bf9c6ee387846c4d906bfbb0d2e7c15874c755dad0"
+  },
+  "ssdt-registry/SSDL.aml": {
+    "matches": [
+      "ssdt21.dat"
+    ],
+    "sha256": "91306d0eb1b5af5e49f9b3173ce27bcedb05ec635fa732af48d1f5420273fe47"
+  },
+  "ssdt-registry/SSDM.aml": {
+    "matches": [
+      "ssdt22.dat"
+    ],
+    "sha256": "11403a90ca6fc70ead254098f9840e3ac7dab1ac5832222e128bcdddb5623f4c"
+  },
+  "ssdt-registry/SSDN.aml": {
+    "matches": [
+      "ssdt23.dat",
+      "ssdt26.dat"
+    ],
+    "sha256": "6484ea7a2c4004008f41db25c674e576b0120ad742b9402cafa63827e00fdd88"
+  },
+  "ssdt-registry/SSDO.aml": {
+    "matches": [
+      "ssdt24.dat"
+    ],
+    "sha256": "9cb005c37c789a08475d978ed74046e344857e609e4998b86f10e3fa0e4044c5"
+  },
+  "ssdt-registry/SSDP.aml": {
+    "matches": [
+      "ssdt25.dat"
+    ],
+    "sha256": "9d9b99408884b9d76a3bd9ba7776959b4b4bf4d35aa4168238a0e1693e68822f"
+  },
+  "ssdt-registry/SSDT.aml": {
+    "matches": [
+      "ssdt23.dat",
+      "ssdt26.dat"
+    ],
+    "sha256": "6484ea7a2c4004008f41db25c674e576b0120ad742b9402cafa63827e00fdd88"
+  }
+}

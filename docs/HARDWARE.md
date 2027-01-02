@@ -47,6 +47,10 @@
 
 ## 2027-01-02 本机离线复核
 
+[Windows 采集原件与对照表](../t14p-dump/windows-21ru/)来自当前笔记本，不是同型号参考机。`physical-identifiers.json` 保存固件序列号、物理 UUID、主板和两条内存信息；`physical-devices.json` 保存物理显卡、网卡 MAC、磁盘序列号与布局。`hardware.json` 与 `windows-host.json` 是两次采样，枚举范围、状态可能不同。`firmware.json` 中的 `MSDM` 仅是表数量，不含该表或系统密钥。
+
+`acpi-matches.json` 将 36 个采集文件映射到已有的 `t14p-dump/acpi/*.dat`；内容相同的 SSDT 列出所有匹配项，不重复提交二进制。`windows-evidence.json` 绑定本机 G0 所需的原表、EDID 和宿主数据。`topology-check.json` 是早期 WSL 对照记录，不能作为真实启动证明。可用 `python -X utf8 -B -m unittest discover -s tests -p test_windows_offline.py` 从公开文件在临时目录重放原始核验；涉及私人 EFI 的测试另需本机成品。
+
 - `21RUA001CD` / `R2WET44W`：Windows 宿主 DSDT、APIC 与仓库原表逐字节一致；48 个 x2APIC 槽中 14 个启用，逐核 CPUID 与保留固件 UID 的 MADT 一致。WSL 的虚拟 CPU 不作证据。
 - 内屏 LEN41E2 的双块 EDID 已核对；支持 120 Hz 不代表当前正在使用。Tahoe 加速验收要求内屏物理像素 3072×1920、实测约 120 Hz、持续翻转及 Metal 像素回读，不能用外接屏替代。
 - XHCI 与 TXHC 的 USB 2/3 协议端口计数分别为 12/2 和 1/4；不是最终端口映射。ELAN0676 确认连接 I2C0，采用轮询。触控手势、BE201 联网及蓝牙外设、七天稳定性均待 Tahoe 真机验证。

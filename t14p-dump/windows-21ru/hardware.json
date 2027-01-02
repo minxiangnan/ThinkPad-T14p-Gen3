@@ -1,0 +1,974 @@
+{
+  "model": {
+    "Model": "21RUA001CD",
+    "SystemFamily": "ThinkPad T14p Gen 3",
+    "TotalPhysicalMemory": 102531710976
+  },
+  "bios": "R2WET44W (1.26 )",
+  "secure_boot": 1,
+  "cpu": {
+    "Name": "Intel(R) Core(TM) Ultra 5 225H",
+    "NumberOfCores": 14,
+    "NumberOfLogicalProcessors": 14
+  },
+  "keyboard_paths": [
+    "ACPI(_SB_)#ACPI(PC00)#ACPI(LPCB)#ACPI(KBD_)"
+  ],
+  "disks": [
+    {
+      "Number": 0,
+      "FriendlyName": "UMIS RPJYJ1T24MML1AWQ",
+      "Size": 1024209543168,
+      "IsBoot": true,
+      "IsSystem": true,
+      "BusType": "NVMe"
+    }
+  ],
+  "devices": [
+    {
+      "bus": "USB4",
+      "id": "ROOT_DEVICE_ROUTER&VID_8086&PID_7EC2",
+      "class": "USB",
+      "name": "USB4 根路由器 (1.0)",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_7728&SUBSYS_512D17AA&REV_00",
+      "class": "System",
+      "name": "英特尔® 智音技术总线",
+      "status": "OK"
+    },
+    {
+      "bus": "USB",
+      "id": "VID_2717&PID_5094&MI_01",
+      "class": "HIDClass",
+      "name": "USB 输入设备",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C02",
+      "class": "System",
+      "name": "母板资源",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C02",
+      "class": "System",
+      "name": "母板资源",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C02",
+      "class": "System",
+      "name": "母板资源",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C02",
+      "class": "System",
+      "name": "母板资源",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "ACPI0003",
+      "class": "Battery",
+      "name": "Microsoft AC 适配器",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "INTC1070",
+      "class": "HIDClass",
+      "name": "Intel(R) HID Event Filter",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_7770&SUBSYS_512D17AA&REV_00",
+      "class": "System",
+      "name": "Intel(R) Management Engine Interface #1",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_7D51&SUBSYS_512D17AA&REV_03",
+      "class": "Display",
+      "name": "Intel(R) Arc(TM) 130T GPU (48GB)",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C09",
+      "class": "System",
+      "name": "Microsoft ACPI 兼容的嵌入式控制器",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C0A",
+      "class": "Battery",
+      "name": "Microsoft ACPI 兼容的控制方法电池",
+      "status": "OK"
+    },
+    {
+      "bus": "HID",
+      "id": "INTC816&COL02",
+      "class": "HIDClass",
+      "name": "符合 HID 标准的系统控制器",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C0B",
+      "class": "System",
+      "name": "ACPI 风扇",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "ACPI000C",
+      "class": "System",
+      "name": "ACPI 处理器聚合器",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_7778&SUBSYS_512D17AA&REV_00",
+      "class": "System",
+      "name": "Intel(R) Serial IO I2C Host Controller - 7778",
+      "status": "OK"
+    },
+    {
+      "bus": "HID",
+      "id": "INTC816&COL01",
+      "class": "Keyboard",
+      "name": "HID Keyboard Device",
+      "status": "OK"
+    },
+    {
+      "bus": "HID",
+      "id": "VID_2717&PID_5094&MI_00&COL02",
+      "class": "HIDClass",
+      "name": "符合 HID 标准的用户控制设备",
+      "status": "OK"
+    },
+    {
+      "bus": "USB",
+      "id": "VID_30C9&PID_00EC",
+      "class": "USB",
+      "name": "USB Composite Device",
+      "status": "OK"
+    },
+    {
+      "bus": "USB",
+      "id": "VID_05E3&PID_0626",
+      "class": "USB",
+      "name": "通用 SuperSpeed USB 集线器",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_7EC4&SUBSYS_512D17AA&REV_02",
+      "class": "System",
+      "name": "PCI Express 根端口",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C02",
+      "class": "System",
+      "name": "母板资源",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "MSFT0101",
+      "class": "SecurityDevices",
+      "name": "受信任的平台模块 2.0",
+      "status": "OK"
+    },
+    {
+      "bus": "USB",
+      "id": "ROOT_HUB30",
+      "class": "USB",
+      "name": "USB 根集线器(USB 3.0)",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "THERMALZONE",
+      "class": "System",
+      "name": "ACPI 热区域",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C0E",
+      "class": "System",
+      "name": "ACPI 睡眠按钮",
+      "status": "OK"
+    },
+    {
+      "bus": "USB",
+      "id": "VID_30C9&PID_00EC&MI_04",
+      "class": "USBDevice",
+      "name": "APP Mode",
+      "status": "OK"
+    },
+    {
+      "bus": "HID",
+      "id": "ELAN0676&COL03",
+      "class": "HIDClass",
+      "name": "符合 HID 标准的触摸板",
+      "status": "OK"
+    },
+    {
+      "bus": "USB",
+      "id": "VID_06CB&PID_00F9",
+      "class": "Biometric",
+      "name": "Synaptics UWP WBDI",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C01",
+      "class": "System",
+      "name": "系统板",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0000",
+      "class": "System",
+      "name": "可编程中断控制器",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "LEN0111",
+      "class": "System",
+      "name": "Lenovo Smart Standby",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C14",
+      "class": "System",
+      "name": "Microsoft Windows Management Interface for ACPI",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C14",
+      "class": "System",
+      "name": "Microsoft Windows Management Interface for ACPI",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C14",
+      "class": "System",
+      "name": "Microsoft Windows Management Interface for ACPI",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C14",
+      "class": "System",
+      "name": "Microsoft Windows Management Interface for ACPI",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C14",
+      "class": "System",
+      "name": "Microsoft Windows Management Interface for ACPI",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C14",
+      "class": "System",
+      "name": "Microsoft Windows Management Interface for ACPI",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C14",
+      "class": "System",
+      "name": "Microsoft Windows Management Interface for ACPI",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C14",
+      "class": "System",
+      "name": "Microsoft Windows Management Interface for ACPI",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C14",
+      "class": "System",
+      "name": "Microsoft Windows Management Interface for ACPI",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C14",
+      "class": "System",
+      "name": "Microsoft Windows Management Interface for ACPI",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "USBC000",
+      "class": "UCM",
+      "name": "UCM-UCSI ACPI 设备",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_7722&SUBSYS_512D17AA&REV_00",
+      "class": "System",
+      "name": "Intel (R) SMBus - 7722",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0103",
+      "class": "System",
+      "name": "高精度事件计时器",
+      "status": "OK"
+    },
+    {
+      "bus": "INTELAUDIO",
+      "id": "DSP_CTLR_DEV_7728&VEN_8086&DEV_0222&SUBSYS_512D17AA&REV_0000",
+      "class": "System",
+      "name": "英特尔® 智音技术 OED",
+      "status": "OK"
+    },
+    {
+      "bus": "HID",
+      "id": "VID_2717&PID_5094&MI_00&COL03",
+      "class": "HIDClass",
+      "name": "符合 HID 标准的系统控制器",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "INTC109F",
+      "class": "System",
+      "name": "母板资源",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_7D0D&SUBSYS_512D17AA&REV_01",
+      "class": "System",
+      "name": "Intel(R) Platform Monitoring Technology (PMT) Driver",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "INTC1062",
+      "class": "System",
+      "name": "Intel(R) Innovation Platform Framework Generic Participant",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "INTC1062",
+      "class": "System",
+      "name": "Intel(R) Innovation Platform Framework Generic Participant",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "INTC1062",
+      "class": "System",
+      "name": "Intel(R) Innovation Platform Framework Generic Participant",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "INTC1062",
+      "class": "System",
+      "name": "Intel(R) Innovation Platform Framework Generic Participant",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "INTC1062",
+      "class": "System",
+      "name": "Intel(R) Innovation Platform Framework Generic Participant",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "INTC1062",
+      "class": "System",
+      "name": "Intel(R) Innovation Platform Framework Generic Participant",
+      "status": "OK"
+    },
+    {
+      "bus": "USB",
+      "id": "VID_30C9&PID_00EC&MI_00",
+      "class": "Camera",
+      "name": "Integrated Camera",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C0D",
+      "class": "System",
+      "name": "ACPI 盖子",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_7EC6&SUBSYS_512D17AA&REV_02",
+      "class": "System",
+      "name": "PCI Express 根端口",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "LEN0130",
+      "class": "System",
+      "name": "Lenovo Fn and function keys",
+      "status": "OK"
+    },
+    {
+      "bus": "HID",
+      "id": "ELAN0676&COL04",
+      "class": "HIDClass",
+      "name": "Microsoft Input Configuration Device",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_774D&SUBSYS_512D17AA&REV_00",
+      "class": "System",
+      "name": "PCI Express 根端口",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "ACPI000E",
+      "class": "System",
+      "name": "ACPI 唤醒警报",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_7702&SUBSYS_512D17AA&REV_00",
+      "class": "System",
+      "name": "Intel (R) LPC Controller/eSPI Controller - 7702",
+      "status": "OK"
+    },
+    {
+      "bus": "USB4",
+      "id": "VIRTUAL_POWER_PDO",
+      "class": null,
+      "name": null,
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "LEN0100",
+      "class": "System",
+      "name": "Lenovo Intelligent Thermal Solution",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_7738&SUBSYS_512D17AA&REV_00",
+      "class": "System",
+      "name": "PCI Express 根端口",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "LEN0268",
+      "class": "System",
+      "name": "Lenovo PM Device",
+      "status": "OK"
+    },
+    {
+      "bus": "HID",
+      "id": "VID_2717&PID_5094&MI_00&COL04",
+      "class": "HIDClass",
+      "name": "符合 HID 标准的供应商定义设备",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_7EC3&SUBSYS_512D17AA&REV_02&USB4_MS_CM",
+      "class": "USB",
+      "name": "USB4(TM) 主机路由器 (Microsoft)",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0100",
+      "class": "System",
+      "name": "系统计时器",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0A05",
+      "class": "System",
+      "name": "通用总线",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C14",
+      "class": "System",
+      "name": "Microsoft Windows Management Interface for ACPI",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0A08",
+      "class": "System",
+      "name": "PCI Express 根复合体",
+      "status": "OK"
+    },
+    {
+      "bus": "INTELAUDIO",
+      "id": "CTLR_DEV_7728&LINKTYPE_03&DEVTYPE_03&VEN_8086&DEV_AE33&SUBSYS_512D17AA&REV_0001",
+      "class": "MEDIA",
+      "name": "Intel® Smart Sound Technology for Bluetooth® LE Audio",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C0C",
+      "class": "System",
+      "name": "ACPI 电源按钮",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI_HAL",
+      "id": "PNP0C08",
+      "class": "System",
+      "name": "Microsoft ACPI-Compliant System",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "LTCN0001",
+      "class": "System",
+      "name": "Sunia SPB Peripheral Driver - LTCN0001",
+      "status": "Error"
+    },
+    {
+      "bus": "HID",
+      "id": "VID_2717&PID_5094&MI_01",
+      "class": "Keyboard",
+      "name": "HID Keyboard Device",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "ELAN0676",
+      "class": "HIDClass",
+      "name": "I2C HID 设备",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C14",
+      "class": "System",
+      "name": "Microsoft Windows Management Interface for ACPI",
+      "status": "OK"
+    },
+    {
+      "bus": "USB",
+      "id": "VID_05E3&PID_0610",
+      "class": "USB",
+      "name": "通用 USB 集线器",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "LEN0321",
+      "class": "Mouse",
+      "name": "TrackPoint Device",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_7EC0&SUBSYS_512D17AA&REV_02",
+      "class": "USB",
+      "name": "Intel(R) USB 3.20 可扩展主机控制器 - 1.20 (Microsoft)",
+      "status": "OK"
+    },
+    {
+      "bus": "USB4",
+      "id": "VIRTUAL_POWER_PDO",
+      "class": null,
+      "name": null,
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI_HAL",
+      "id": "UEFI",
+      "class": "System",
+      "name": "Microsoft UEFI 兼容系统",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C02",
+      "class": "System",
+      "name": "母板资源",
+      "status": "OK"
+    },
+    {
+      "bus": "USB",
+      "id": "VID_8087&PID_0037",
+      "class": "Bluetooth",
+      "name": "Intel(R) Wireless Bluetooth(R)",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_57A1&SUBSYS_512B17AA&REV_00",
+      "class": "Net",
+      "name": "Intel(R) Ethernet Connection (24) I219-V",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_777D&SUBSYS_512D17AA&REV_00",
+      "class": "USB",
+      "name": "Intel(R) USB 3.20 可扩展主机控制器 - 1.20 (Microsoft)",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "GENUINEINTEL_-_INTEL64_FAMILY_6_MODEL_197_-_INTEL(R)_CORE(TM)_ULTRA_5_225H",
+      "class": "Processor",
+      "name": "Intel(R) Core(TM) Ultra 5 225H",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "GENUINEINTEL_-_INTEL64_FAMILY_6_MODEL_197_-_INTEL(R)_CORE(TM)_ULTRA_5_225H",
+      "class": "Processor",
+      "name": "Intel(R) Core(TM) Ultra 5 225H",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "GENUINEINTEL_-_INTEL64_FAMILY_6_MODEL_197_-_INTEL(R)_CORE(TM)_ULTRA_5_225H",
+      "class": "Processor",
+      "name": "Intel(R) Core(TM) Ultra 5 225H",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "GENUINEINTEL_-_INTEL64_FAMILY_6_MODEL_197_-_INTEL(R)_CORE(TM)_ULTRA_5_225H",
+      "class": "Processor",
+      "name": "Intel(R) Core(TM) Ultra 5 225H",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "GENUINEINTEL_-_INTEL64_FAMILY_6_MODEL_197_-_INTEL(R)_CORE(TM)_ULTRA_5_225H",
+      "class": "Processor",
+      "name": "Intel(R) Core(TM) Ultra 5 225H",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "GENUINEINTEL_-_INTEL64_FAMILY_6_MODEL_197_-_INTEL(R)_CORE(TM)_ULTRA_5_225H",
+      "class": "Processor",
+      "name": "Intel(R) Core(TM) Ultra 5 225H",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "GENUINEINTEL_-_INTEL64_FAMILY_6_MODEL_197_-_INTEL(R)_CORE(TM)_ULTRA_5_225H",
+      "class": "Processor",
+      "name": "Intel(R) Core(TM) Ultra 5 225H",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "GENUINEINTEL_-_INTEL64_FAMILY_6_MODEL_197_-_INTEL(R)_CORE(TM)_ULTRA_5_225H",
+      "class": "Processor",
+      "name": "Intel(R) Core(TM) Ultra 5 225H",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "GENUINEINTEL_-_INTEL64_FAMILY_6_MODEL_197_-_INTEL(R)_CORE(TM)_ULTRA_5_225H",
+      "class": "Processor",
+      "name": "Intel(R) Core(TM) Ultra 5 225H",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "GENUINEINTEL_-_INTEL64_FAMILY_6_MODEL_197_-_INTEL(R)_CORE(TM)_ULTRA_5_225H",
+      "class": "Processor",
+      "name": "Intel(R) Core(TM) Ultra 5 225H",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "GENUINEINTEL_-_INTEL64_FAMILY_6_MODEL_197_-_INTEL(R)_CORE(TM)_ULTRA_5_225H",
+      "class": "Processor",
+      "name": "Intel(R) Core(TM) Ultra 5 225H",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "GENUINEINTEL_-_INTEL64_FAMILY_6_MODEL_197_-_INTEL(R)_CORE(TM)_ULTRA_5_225H",
+      "class": "Processor",
+      "name": "Intel(R) Core(TM) Ultra 5 225H",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "GENUINEINTEL_-_INTEL64_FAMILY_6_MODEL_197_-_INTEL(R)_CORE(TM)_ULTRA_5_225H",
+      "class": "Processor",
+      "name": "Intel(R) Core(TM) Ultra 5 225H",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "GENUINEINTEL_-_INTEL64_FAMILY_6_MODEL_197_-_INTEL(R)_CORE(TM)_ULTRA_5_225H",
+      "class": "Processor",
+      "name": "Intel(R) Core(TM) Ultra 5 225H",
+      "status": "OK"
+    },
+    {
+      "bus": "INTELAUDIO",
+      "id": "CTLR_DEV_7728&LINKTYPE_02&DEVTYPE_00&VEN_8086&DEV_AE20&SUBSYS_512D17AA&REV_0001",
+      "class": "MEDIA",
+      "name": "适用于数字麦克风的英特尔® 智音技术",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_7EC2&SUBSYS_512D17AA&REV_02&USB4_MS_CM",
+      "class": "USB",
+      "name": "USB4(TM) 主机路由器 (Microsoft)",
+      "status": "OK"
+    },
+    {
+      "bus": "HID",
+      "id": "VID_2717&PID_5094&MI_00&COL05",
+      "class": "HIDClass",
+      "name": "符合 HID 标准的供应商定义设备",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "INT33A1",
+      "class": "System",
+      "name": "Intel(R) Power Engine Plug-in",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_7779&SUBSYS_512D17AA&REV_00",
+      "class": "System",
+      "name": "Intel(R) Serial IO I2C Host Controller - 7779",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0800",
+      "class": "System",
+      "name": "系统扬声器",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C02",
+      "class": "System",
+      "name": "母板资源",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_7740&SUBSYS_00E48086&REV_00",
+      "class": "Net",
+      "name": "Intel(R) Wi-Fi 7 BE201 320MHz",
+      "status": "OK"
+    },
+    {
+      "bus": "USB4",
+      "id": "ROOT_DEVICE_ROUTER&VID_8086&PID_7EC3",
+      "class": "USB",
+      "name": "USB4 根路由器 (1.0)",
+      "status": "OK"
+    },
+    {
+      "bus": "DISPLAY",
+      "id": "LEN41E2",
+      "class": "Monitor",
+      "name": "Wide viewing angle & High density FlexView Display 3072x1920",
+      "status": "OK"
+    },
+    {
+      "bus": "USB",
+      "id": "VID_30C9&PID_00EC&MI_02",
+      "class": "Camera",
+      "name": "Integrated IR Camera",
+      "status": "OK"
+    },
+    {
+      "bus": "HID",
+      "id": "ELAN0676&COL01",
+      "class": "Mouse",
+      "name": "HID-compliant mouse",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_774C&SUBSYS_512D17AA&REV_00",
+      "class": "System",
+      "name": "Intel(R) GNA Scoring Accelerator module",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_7D20&SUBSYS_512D17AA&REV_05",
+      "class": "System",
+      "name": "PCI 标准主机 CPU 桥",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "INTC1025",
+      "class": "System",
+      "name": "Intel(R) TXT Authenticated Code Module",
+      "status": "OK"
+    },
+    {
+      "bus": "USB",
+      "id": "VID_2717&PID_5094",
+      "class": "USB",
+      "name": "USB Composite Device",
+      "status": "OK"
+    },
+    {
+      "bus": "USB",
+      "id": "VID_2717&PID_5094&MI_00",
+      "class": "HIDClass",
+      "name": "USB 输入设备",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "INTC1042",
+      "class": "System",
+      "name": "Intel(R) Innovation Platform Framework Manager",
+      "status": "OK"
+    },
+    {
+      "bus": "INTELAUDIO",
+      "id": "CTLR_DEV_7728&LINKTYPE_03&DEVTYPE_00&VEN_8086&DEV_AE30&SUBSYS_512D17AA&REV_0001",
+      "class": "MEDIA",
+      "name": "适用于蓝牙® 音频的英特尔® 智音技术",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_7D03&SUBSYS_512D17AA&REV_05",
+      "class": "System",
+      "name": "Intel(R) Innovation Platform Framework Processor Participant",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_7723&SUBSYS_512D17AA&REV_00",
+      "class": "System",
+      "name": "Intel (R) SPI (flash) controller - 7723",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "LEN0071",
+      "class": "Keyboard",
+      "name": "PS/2 标准键盘",
+      "status": "OK"
+    },
+    {
+      "bus": "HID",
+      "id": "VID_2717&PID_5094&MI_00&COL01",
+      "class": "Mouse",
+      "name": "HID-compliant mouse",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_777F&SUBSYS_512D17AA&REV_00",
+      "class": "System",
+      "name": "PCI 标准 RAM 控制器",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "INTC105E",
+      "class": "System",
+      "name": "Intel(R) Serial IO GPIO Host Controller - INTC105E",
+      "status": "OK"
+    },
+    {
+      "bus": "ACPI",
+      "id": "PNP0C14",
+      "class": "System",
+      "name": "Microsoft Windows Management Interface for ACPI",
+      "status": "OK"
+    },
+    {
+      "bus": "USB",
+      "id": "ROOT_HUB30",
+      "class": "USB",
+      "name": "USB 根集线器(USB 3.0)",
+      "status": "OK"
+    },
+    {
+      "bus": "HID",
+      "id": "ELAN0676&COL02",
+      "class": "HIDClass",
+      "name": "符合 HID 标准的供应商定义设备",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_8086&DEV_7D1D&SUBSYS_512D17AA&REV_05",
+      "class": "ComputeAccelerator",
+      "name": "Intel(R) AI Boost",
+      "status": "OK"
+    },
+    {
+      "bus": "PCI",
+      "id": "VEN_1CC4&DEV_6C14&SUBSYS_6C141CC4&REV_03",
+      "class": "SCSIAdapter",
+      "name": "标准 NVM Express 控制器",
+      "status": "OK"
+    },
+    {
+      "bus": "INTELAUDIO",
+      "id": "FUNC_01&VEN_10EC&DEV_0257&SUBSYS_17AA512D&REV_1000",
+      "class": "MEDIA",
+      "name": "Realtek(R) Audio",
+      "status": "OK"
+    }
+  ]
+}
