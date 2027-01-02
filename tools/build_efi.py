@@ -20,7 +20,7 @@ import usbmap_macos
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE, DIST = ROOT / '.cache', ROOT / 'dist'
-SOURCES = json.loads((ROOT / 'tools/sources.json').read_text())
+SOURCES = json.loads((ROOT / 'tools/sources.json').read_text(encoding='utf-8'))
 MODEL = 'MacBookPro16,2'
 USBMAP = ROOT / 't14p-dump/usbmap.plist'   # 在 T14p 上实测生成，没有这个文件时只能用通用端口表
 # 显卡加速版（--graphics）额外使用的参数，取自 ThinkBook 14 G7+（同为 225H + 8086:7D51 + 3072x1920）在 26.7.3 上的可用配置。
@@ -128,7 +128,7 @@ def install_resources(dest):
 
     只取 GoldenGate 主题、标签和字体，不下载整个 65 MB 的仓库；每个文件都按 ocbinarydata.json 核对 SHA-256。
     """
-    pin = json.loads((ROOT / 'tools/ocbinarydata.json').read_text())
+    pin = json.loads((ROOT / 'tools/ocbinarydata.json').read_text(encoding='utf-8'))
     base = pin['repository'].replace('github.com', 'raw.githubusercontent.com') + '/' + pin['revision'] + '/'
 
     def get(item):
@@ -344,6 +344,31 @@ def configure(sample, kext_add, madt_table, identity, mode='safe', features=()):
     return c
 
 
+def verify_ethernet(kexts, entries):
+    """恢复环境依赖机载网口。避免只改 PCI 列表，或把通用 IntelMausi 当成 57A1 专版。"""
+    bundle = 'IntelMausiEthernet.kext'
+    active = [e for e in entries if e['Enabled'] and e['BundlePath'] in (bundle, 'IntelMausi.kext')]
+    if len(active) != 1 or active[0]['BundlePath'] != bundle:
+        raise ValueError('必须仅启用一份 IntelMausiEthernet 57A1 专版')
+    entry = active[0]
+    if (entry['Arch'] not in ('Any', 'x86_64') or entry['MinKernel'] not in ('', TAHOE[0])
+            or entry['MaxKernel'] not in ('', TAHOE[1]) or entry['PlistPath'] != 'Contents/Info.plist'
+            or entry['ExecutablePath'] != 'Contents/MacOS/IntelMausiEthernet'):
+        raise ValueError('IntelMausiEthernet 路径或 Tahoe 内核范围错误')
+    # 原包由 fetch 按 sources.json 校验。再比对最终落盘的两个文件，检测复制失败或旧驱动混入。
+    with zipfile.ZipFile(io.BytesIO(fetch('IntelMausiEthernet'))) as archive:
+        for rel in (entry['PlistPath'], entry['ExecutablePath']):
+            if (kexts / bundle / rel).read_bytes() != archive.read(bundle + '/' + rel):
+                raise ValueError('IntelMausiEthernet 与本项目固定的 57A1 成品不一致：' + rel)
+    info = plistlib.loads((kexts / bundle / entry['PlistPath']).read_bytes())
+    driver = info['IOKitPersonalities']['IntelMausi']
+    if (info['CFBundleIdentifier'] != 'com.insanelymac.IntelMausiEthernet'
+            or driver['IOClass'] != 'IntelMausi' or driver['IOProviderClass'] != 'IOPCIDevice'
+            or '0x57a18086' not in driver['IOPCIMatch'].lower().split()
+            or info.get('OSBundleRequired') != 'Network-Root'):
+        raise ValueError('57A1 的 IOKit 匹配或网络启动属性异常')
+
+
 def verify_files(efi):
     """补充 ocvalidate 的配置检查。也可用于核对复制到 FAT32 后的实际文件。"""
     oc = efi / 'OC'
@@ -368,6 +393,7 @@ def verify_files(efi):
 
     # 同名插件（如两套输入驱动自带的 VoodooInput）只能注入一次。
     # 系统依赖由 Tahoe 提供，第三方依赖则应在本驱动之前出现。
+    verify_ethernet(oc / 'Kexts', config['Kernel']['Add'])
     loaded = set()
     for item in config['Kernel']['Add']:
         if not item['Enabled']:
@@ -408,17 +434,26 @@ def saved_identity(config):
     # 只允许新目录或本工具生成的空白预览创建身份。其他旧配置损坏时停止，避免静默换号。
     if not config.parent.parent.exists():
         return None
+    return checked_identity(config)
+
+
+def checked_identity(config, *, local_json=False):
+    # 迁移前的私人资料只取四个身份字段；绝不把历史 EFI 的补丁、启动参数或驱动带入本仓库。
     keys = ('SystemSerialNumber', 'MLB', 'SystemUUID', 'ROM')
     try:
-        generic = plistlib.loads(config.read_bytes())['PlatformInfo']['Generic']
+        if local_json:
+            generic = json.loads(config.read_text(encoding='utf-8-sig'))
+            generic['ROM'] = bytes.fromhex(generic['ROM'].replace(':', '').replace('-', ''))
+        else:
+            generic = plistlib.loads(config.read_bytes())['PlatformInfo']['Generic']
         serial, mlb, uid, rom = (generic[k] for k in keys)
         if generic['SystemProductName'] != MODEL:
             raise ValueError
-        if (serial, mlb, uid, rom) == ('', '', '', bytes(6)):
+        if not local_json and (serial, mlb, uid, rom) == ('', '', '', bytes(6)):
             return None
         if not (isinstance(serial, str) and isinstance(mlb, str) and isinstance(uid, str)
                 and len(serial) == 12 and len(mlb) == 17 and (serial + mlb).isalnum()
-                and isinstance(rom, bytes) and len(rom) == 6 and uuid.UUID(uid).int):
+                and isinstance(rom, bytes) and len(rom) == 6 and any(rom) and uuid.UUID(uid).int):
             raise ValueError
     except (OSError, KeyError, TypeError, ValueError, AttributeError, plistlib.InvalidFileException):
         sys.exit('旧 EFI 的身份损坏或机型不符，请先从备份恢复 %s' % config)
@@ -476,6 +511,7 @@ def main():
     ap.add_argument('--acpi', type=Path, default=dump if dump.is_dir() else None,
                     help='实机固件目录，默认使用仓库中的 t14p-dump/acpi')
     ap.add_argument('--smbios', action='store_true', help='generate a private serial/MLB/UUID/ROM')
+    ap.add_argument('--local-identity', action='store_true', help='只复用本机 state/smbios.json，不生成新身份')
     ap.add_argument('--graphics', action='store_true',
                     help='另外生成 dist/EFI-setup（安装加速组件用）和 dist/EFI-graphics（加速版）；两者都会放宽 SIP 和 AMFI')
     ap.add_argument('--features', default='', metavar='名称,名称',
@@ -508,6 +544,11 @@ def main():
         # 仅预览时避免拿空身份覆盖已生成的私人启动盘。首次在空目录构建仍沿用 dist/EFI。
         config = DIST / 'EFI/OC/config.plist'
         previous = saved_identity(config)
+        if a.local_identity:
+            local = checked_identity(ROOT / 'state/smbios.json', local_json=True)
+            if previous and previous != local:
+                sys.exit('当前安全版与本机身份不同，停止构建，不覆盖任一份资料')
+            previous, a.smbios = local, True
         output = DIST
         if not a.smbios and (previous or (DIST / 'EFI-graphics').exists()):
             output = DIST / 'preview'
@@ -546,7 +587,7 @@ def build(stage, a, table, previous, features):
     identity = {'SystemSerialNumber': '', 'MLB': '', 'SystemUUID': '', 'ROM': bytes(6)}
     if a.smbios:
         identity = previous or make_identity(oc)
-        print('SMBIOS: %s' % ('reusing the identity from the previous build' if previous else 'new identity generated'))
+        print('SMBIOS: %s' % ('reusing the existing local identity' if previous else 'new identity generated'))
     with zipfile.ZipFile(io.BytesIO(oc)) as z:
         sample = z.read('Docs/Sample.plist')
     kext_add = install_kexts(kexts, features)

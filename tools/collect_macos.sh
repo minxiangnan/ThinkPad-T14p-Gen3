@@ -33,6 +33,10 @@ echo '电源、睡眠与网络接口'
 run pmset.txt pmset -g everything
 run pmset-log.txt sh -c 'pmset -g log | tail -n 2000'
 run ifconfig.txt ifconfig -a
+# 默认采集仍完全被动；仅显式选择时才访问 Apple，失败也保留具体卡在哪一步。
+if [ "${1:-}" = --wired ]; then
+  run wired-recovery.txt /bin/bash "$ROOT/tools/recovery_network.sh"
+fi
 run xegfx.txt sh -c 'sysctl -a 2>/dev/null | grep -i xegfx'
 
 echo '崩溃报告与 OpenCore 日志'
