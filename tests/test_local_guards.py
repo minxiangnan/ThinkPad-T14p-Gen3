@@ -1,71 +1,68 @@
-"""装机前只在临时目录中演练，不调用真实挂载、引导或镜像命令。"""
-import shutil
+"""跨平台脚本安全回归；只使用临时目录，不挂载或写入真实磁盘。"""
+import json
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'windows'))
+import efi
 
 
 class LocalGuards(unittest.TestCase):
-    @unittest.skipUnless(shutil.which('powershell.exe'), '需 Windows PowerShell')
-    def test_windows_refuses_unsafe_targets_and_wrong_sync_direction(self):
-        # 即使断言失效也绝不能触及物理存储：拦截系统查询和写入入口，使用不存在的源目录。
-        script = r'''
-$ErrorActionPreference = 'Stop'
-function Get-Disk { param($Number) [pscustomobject]@{Number=$Number;BusType=$bus;IsBoot=$boot;IsSystem=$false;PartitionStyle='GPT';UniqueId=$identity;Guid='fixed-guid'} }
-function Get-Partition { param($DiskNumber) 1..$count | ForEach-Object { [pscustomobject]@{GptType='{c12a7328-f81f-11d2-ba4b-00a0c93ec93b}';Guid='test'} } }
-function Get-Volume { throw 'unexpected volume lookup' }
-function Add-PartitionAccessPath { throw 'unexpected mount' }
-function Start-Process { throw 'unexpected copy' }
-function Refuses($block,$message) {
-  try { & $block } catch { if ($_.Exception.Message -like "*$message*") { return }; throw }
-  throw "unexpected success: $message"
-}
-$bus='USB'; $boot=$false; $count=1
-$install={ & ./windows/install-efi.ps1 -DiskNumber 99 -SourceEfi 'missing' }
-Refuses { & ./windows/install-efi.ps1 -DiskNumber 0 -SourceEfi 'missing' } 'Disk 0'
-$bus='NVMe'; Refuses $install 'non-USB'
-$bus='USB'; $boot=$true; Refuses $install 'boot/system'
-$boot=$false; $count=2; Refuses $install 'Missing disk identity'
-$identity='test-disk'; Refuses $install 'exactly one'
-# 只验证预演身份的绑定条件，模拟磁盘，禁止实际挂载或复制。
-$count=1
-Refuses { & ./windows/install-efi.ps1 -DiskNumber 99 -SourceEfi 'missing' -Execute -ExpectedTarget 'stale' } 'Target not confirmed'
-# 只加载目标复核函数，模拟盘号相同、设备已更换；不执行写入。
-$ast=[Management.Automation.Language.Parser]::ParseFile((Resolve-Path windows/install-efi.ps1),[ref]$null,[ref]$null)
-$fn=$ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Assert-Target'},$true)
-. ([scriptblock]::Create($fn.Extent.Text))
-$fp=$ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-TargetFingerprint'},$true)
-. ([scriptblock]::Create($fp.Extent.Text))
-$token=Get-TargetFingerprint (Get-Disk -Number 99) ([pscustomobject]@{Guid='esp-one'})
-if ($token.Length -ne 64 -or $token -eq (Get-TargetFingerprint (Get-Disk -Number 99) ([pscustomobject]@{Guid='esp-two'}))) { throw 'ESP identity lost' }
-$DiskNumber=99; $disk=Get-Disk -Number 99; $identity='changed'
-Refuses { Assert-Target } 'Target disk changed'
-Refuses { & ./windows/sync-state.ps1 -Push -Pull } 'one direction'
-Refuses { & ./windows/sync-state.ps1 } 'one direction'
-'guards-ok'
-'''
-        p = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
-                            '-Command', script], cwd=ROOT, capture_output=True)
-        self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertIn(b'guards-ok', p.stdout)
+    def make_efi(self, root):
+        for rel, data in {
+            'BOOT/BOOTx64.efi': b'MZ boot',
+            'BOOT/.contentVisibility': b'Disabled',
+            'OC/OpenCore.efi': b'MZ oc',
+            'OC/config.plist': b'plist',
+        }.items():
+            p = root / rel; p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(data)
 
-    @unittest.skipUnless(shutil.which('bash'), '需 Bash')
-    def test_boot_marker_is_bound_to_current_session(self):
+    def test_directory_backend_rejects_disk_zero_and_non_usb(self):
         with tempfile.TemporaryDirectory() as tmp:
-            # 只载入函数；用隔离路径和模拟 UUID 测试上一次启动的标记不能通过。
-            script = '''set -eu
-T14P_LOOP_HOME="$PWD" T14P_SHARED_STATE="$PWD/not-mounted" source "$1"
-boot_session() { printf 0123abcd98765432; }
-printf 20270101-010203-11111111 > boot-collect.done
-if current_boot_id; then exit 2; fi
-printf 20270102-010203-0123abcd > boot-collect.done
-[ "$(current_boot_id)" = 20270102-010203-0123abcd ]
-if sync_pull || sync_push; then exit 3; fi
-[ ! -e not-mounted ]
-'''
-            p = subprocess.run(['bash', '-c', script, 'test', (ROOT / 'macos/scripts/common.sh').as_posix()],
-                               cwd=tmp, capture_output=True)
+            root = Path(tmp); self.make_efi(root)
+            with self.assertRaisesRegex(ValueError, 'Disk 0'):
+                efi.DirectoryBackend(root, disk='0').discover('0')
+            with self.assertRaisesRegex(ValueError, '非 USB'):
+                efi.DirectoryBackend(root, disk='1', bus='NVMe').discover('1')
+
+    def test_backup_dry_run_does_not_create_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); self.make_efi(root)
+            target = efi.DirectoryBackend(root).discover('test')
+            destination = root / 'backups'
+            result = efi.backup(target, destination, execute=False)
+            self.assertFalse(destination.exists())
+            self.assertIn(target.fingerprint, str(result))
+
+    def test_manifest_rejects_path_traversal_and_corruption(self):
+        with self.assertRaises(ValueError):
+            efi.validate_relative('../EFI/BOOTx64.efi')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); self.make_efi(root)
+            manifest = efi.safe_tree(root)
+            manifest[0]['sha256'] = '0' * 64
+            self.assertFalse(efi.compare_manifests(manifest, efi.safe_tree(root)))
+
+    def test_cli_inspect_directory_backend_is_read_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); self.make_efi(root)
+            p = subprocess.run([sys.executable, str(ROOT/'windows/efi.py'), 'inspect', '--disk', 'test', '--directory-backend', str(root)], cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertIn('fingerprint', p.stdout)
+
+    def test_active_tree_has_no_power_shell_entries(self):
+        blocked = ('.ps1', '.psm1', 'powershell.exe', 'pwsh')
+        for path in list(ROOT.glob('*.ps1')) + list((ROOT/'windows').glob('*.ps1')) + list((ROOT/'tools').glob('*.ps1')):
+            self.fail(f'活动目录仍有 PowerShell 文件：{path}')
+        for path in [ROOT/'tools', ROOT/'windows']:
+            for source in path.rglob('*.py'):
+                text = source.read_text(encoding='utf-8')
+                self.assertFalse(any(token in text.lower() for token in blocked), source)
+
+
+if __name__ == '__main__':
+    unittest.main()

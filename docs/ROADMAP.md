@@ -5,7 +5,7 @@
 
 ## 阶段 0：采集（完成）
 
-- [x] 在 T14p 运行 `collect_windows.ps1`（BIOS R2WET44W 1.26）
+- [x] 在 T14p 运行 Python 硬件采集入口（BIOS R2WET44W 1.26）
 - [x] MADT 确实只有 x2APIC 条目：48 项，转换为 14 个可用核心
 - [x] DSDT 确实用 `PCHS` 条件隐藏 XHCI / I2C / 声卡 / 网卡：三处，连同端口数量、寄存器基址和触控板方法共七条补丁
 - [x] PCI ID：核显 `7D51`、BE201 `7740`、I219-V `57A1`、声卡 `7728`、I2C `7778`–`7779`
@@ -55,7 +55,7 @@ QEMU 10.0.0、TCG、OVMF 测试使用空白 SMBIOS 身份，日志、串口和�
 
 重点阶段。T14p 与 ThinkBook 14 G7+ 同为 225H、`8086:7D51`、3072×1920，每行 12288 字节正好按 256 对齐，不会遇到 HONOR 3120 宽屏的行距问题。
 
-- [x] 单一 EFI 图形配置（`build_efi.py --graphics-stage graphics` 直接更新唯一的 `dist/EFI`，不再发布多份候选）
+- [x] 单一完整 EFI 图形配置（默认 `build_efi.py` 直接生成唯一的 `dist/EFI`，不再发布多份候选）
 - [x] 系统组件：内核驱动和显示插件取自 ThinkBook v2026.12.29，缺少的基础件取自 HONOR v1.1.0；`tools/graphics_macos.sh` 负责安装、自动回滚和卸载，已在空目录中离线测试
 - [ ] 阶段 1 稳定后，在同一份 EFI 中按 setup → graphics 阶段替换 UEFIGraphicsFB
 - [ ] 上游未解决的问题：长时间大量磁盘读取后可能死机（I-116），必须专项压测

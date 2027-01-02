@@ -65,25 +65,25 @@
 
 仅用于当前 21RUA001CD、R2WET44W。物理设备证据来自 Windows，不从 WSL 猜测硬件。以下操作在仓库根目录执行，不分区、不挂载 ESP。首次初始化才运行第一组；本机已有通过的 G0 时直接跳到第二组。不要覆盖已有状态或删除私人身份。
 
-```powershell
-python -X utf8 -I -B hackctl.py init
-python -X utf8 -I -B windows/build_offline.py --capture --check-only
-python -X utf8 -I -B hackctl.py attempt new --gate G0 --hypothesis "本机原表匹配" --change "验证宿主采集"
-python -X utf8 -I -B hackctl.py verify --gate G0 --apply
-python -X utf8 -I -B hackctl.py promote
+```bash
+python3 -X utf8 -I -B hackctl.py init
+python3 -X utf8 -I -B windows/build_offline.py --capture --check-only
+python3 -X utf8 -I -B hackctl.py attempt new --gate G0 --hypothesis "本机原表匹配" --change "验证宿主采集"
+python3 -X utf8 -I -B hackctl.py verify --gate G0 --apply
+python3 -X utf8 -I -B hackctl.py promote
 ```
 
 已有同机 `host-*` 快照时用 `--snapshot <目录>` 代替 `--capture`，只导入原始证据。第一次配置依赖时需联网；此部署入口要求本机已保存并核对 `state/smbios.json`，不自动换号。不同机型、固件或身份不匹配时先查原因，不要修改校验值硬过。
 
-```powershell
-python -X utf8 -I -B windows/build_offline.py
-python -X utf8 -I -B tools/preflight.py --package
-wsl.exe -d Ubuntu --exec /bin/bash tools/smoke_uefi.sh
+```bash
+python3 -X utf8 -I -B windows/build_offline.py
+python3 -X utf8 -I -B tools/preflight.py --package
+bash tools/smoke_uefi.sh
 ```
 
 最后一条可选，需要 Ubuntu 的 `qemu-system-x86 ovmf-generic dosfstools mtools`。用临时虚拟 USB 和临时 OVMF 变量区启动，不连接物理盘或网络，只查日志和 `dist/uefi-smoke-*/menu.ppm`。正式成品是 **`dist/EFI`**；`dist/T14p-21RU-safe-*/` 保存本次打包结果。机主授权公开的[部署目录](../deploy/21RU/)提供相同内容的 [ZIP](../deploy/21RU/T14p-21RU-Tahoe-EFI.zip)、SHA-256、完整 `config.plist` 和 `smbios.json`。本机重新检出时，确认 `state/smbios.json` 不存在后可从部署目录复制该文件；已有身份不覆盖。解压后将 `EFI` 文件夹和 `recovery_network.sh` 放在安装 U 盘对应 FAT32 卷根目录，不要套成 `EFI/EFI`。其中的身份只供这台机器使用，其他设备须自行生成。**单独的 EFI 只能启动引导器**，必须另备下述 Apple 恢复文件或完整安装介质；保留另一只可启动救援盘。
 
-首装只使用外置 USB SSD。`windows/install-efi.ps1 -DiskNumber <核对过的外置盘号> -SourceEfi dist/EFI` 默认只预检，不制作 Apple 恢复盘。仅在明确核实目标盘、具备备份和救援介质后才使用预演命令中的 `-ExpectedTarget <摘要> -Execute`。正式执行重新核对磁盘唯一标识、磁盘 GUID 和 ESP GUID；拒绝 Disk 0、系统盘、非 USB、非 GPT 和已有任何 EFI 目录的目标。只向尚无 EFI 目录的外置 ESP 暂存、回读并改名，不用于覆盖升级。切勿向 Windows ESP 写入。
+首装只使用外置 USB SSD。`python windows/install_efi.py --disk <核对过的外置盘号> --source dist/EFI` 默认只预检；确认目标、救援盘和备份后才加 `--execute`。入口拒绝 Disk 0、系统盘、非 USB、非 GPT 和已有 EFI 目录的目标，并在暂存回读后发布。切勿向 Windows ESP 写入。更新或恢复使用 `python windows/efi.py update|restore`，每次修改前自动保存 `E:\EFI_Backups` 快照。
 
 ### 机载 RJ45 在线安装检查
 
@@ -97,9 +97,9 @@ bash "/Volumes/T14P/recovery_network.sh"
 
 ### 安装后可选的验收与回退
 
-Windows 用 `python hackctl.py attempt new --gate G1 --hypothesis "安全版启动" --change "首次启动"` 建立单项实验。只有准备了唯一的外置 `T14P-SHARED` exFAT 卷才使用 `windows/sync-state.ps1 -Push`，先备份，两端轮流运行。Tahoe 上用本机仓库副本、Python 3 和 Xcode 命令行工具执行 `bash macos/scripts/build-probes.sh`，`python3 macos/install_agents.py` 只检查模板；加 `--install` 才安装三个用户登录任务，不安装第二套系统看门狗。原始日志、私人身份、探针和 EFI 快照不随共享卷传递。
+Windows 用 `python hackctl.py attempt new --gate G1 --hypothesis "安全版启动" --change "首次启动"` 建立单项实验。共享卷同步统一使用 `python windows/sync_state.py push|pull --shared <固定外置卷>/t14p/state`，先预演再显式加 `--execute`。Tahoe 上用本机仓库副本、Python 3 和 Xcode 命令行工具执行 `bash macos/scripts/build-probes.sh`；原始日志、私人身份、探针和 EFI 快照不随共享卷传递。
 
-回 Windows 后 `windows/sync-state.ps1 -Pull`，核实报告与启动版本再 `python hackctl.py promote`。失败时 `python hackctl.py rollback --restore-workspace` 只恢复已有快照中的工作区文件，不写实体 ESP；首次失败无快照时使用救援盘。G3 必须实测内屏与 Metal。G7 用 `caffeinate -i bash macos/scripts/stress-test.sh --hours 168`，另记录编译、大量磁盘读写、视频会议、外接显示、网络长连接及无死机的使用情况；不可用短测或人工覆盖代替。
+回 Windows 后用 `python windows/sync_state.py pull --shared <固定外置卷>/t14p/state`，核实报告与启动版本再 `python hackctl.py promote`。失败时 `python hackctl.py rollback --restore-workspace` 只恢复已有快照中的工作区文件，不写实体 ESP；实体 EFI 使用 `python windows/efi.py restore`。G3 必须实测内屏与 Metal。G7 用 `caffeinate -i bash macos/scripts/stress-test.sh --hours 168`，另记录编译、大量磁盘读写、视频会议、外接显示、网络长连接及无死机的使用情况；不可用短测或人工覆盖代替。
 
 ### 备用联网恢复盘
 
@@ -142,41 +142,35 @@ sudo pmset -a disablesleep 1 sleep 0 displaysleep 0 standby 0 hibernatemode 0
 
 ## 安装显卡加速
 
-先用安全阶段完成路线图的阶段 1。**首次安装时跳过本节**。XeGfx 组合的参考记录到 26.7.3，脚本默认只允许 25G342；当前实机是 26.7.5 / 25G450，必须显式实验放行，不能写成已修复。
+当前唯一完整 EFI 已直接包含图形优化启动配置。XeGfx 组件仍只在 26.7.3 / 25G342 有参考记录；本机 26.7.5 / 25G450 必须显式实验放行，不能写成已修复。
 
-仓库只维护一个 `dist/EFI`。每次改动前，在 Windows 管理员 PowerShell 中执行外置 ESP 备份；这一步失败就不要继续：
+每次修改实体 ESP 前先预演并备份，确认目标后才加 `--execute`：
 
-```powershell
-powershell -ExecutionPolicy Bypass -File windows\backup-efi.ps1 -DiskNumber 1 -Execute
+```bash
+python3 windows/efi.py inspect --disk <外置 ESP>
+python3 windows/efi.py backup --disk <外置 ESP> --backup-root E:/EFI_Backups --execute
 ```
 
-1. 用 `--graphics-stage setup` 更新唯一的 `dist/EFI`，预检后同步到外置 ESP，重启进入桌面：
+构建和更新始终只有一份 `dist/EFI`：
 
-   ```bash
-   python3 tools/build_efi.py --acpi t14p-dump/acpi --local-identity --graphics-stage setup
-   ```
+```bash
+python3 tools/build_efi.py --acpi t14p-dump/acpi --local-identity
+python3 windows/efi.py update --disk <外置 ESP> --source dist/EFI --backup-root E:/EFI_Backups --execute
+```
 
-2. 在 setup 阶段启动后安装组件。25G450 必须明确承认是未验证实验：
+进入 Tahoe 后安装图形组件。25G450 必须显式承认是未验证实验：
 
-   ```bash
-   sudo bash tools/graphics_macos.sh install
-   # 25G450 实验才使用：sudo env T14P_EXPERIMENTAL=1 bash tools/graphics_macos.sh install
-   ```
+```bash
+sudo env T14P_EXPERIMENTAL=1 bash tools/graphics_macos.sh install
+```
 
-   脚本会下载约 140 MB 的组件并核对哈希；中途失败会自动撤销用户态文件。安装前后都保留 E 盘快照。
-3. 组件安装成功后，回 Windows/WSL 再备份一次，用同一份 EFI 切换到 graphics 阶段：
+组件安装完成后仍使用同一份 EFI，不切换阶段、不生成第二套 EFI。若黑屏、卡死、WindowServer 重启或 Metal 不通过，先保留 `collect_macos.sh` 日志，再恢复历史快照：
 
-   ```bash
-   python3 tools/build_efi.py --acpi t14p-dump/acpi --local-identity --graphics-stage graphics
-   ```
+```bash
+python3 windows/efi.py restore --disk <外置 ESP> --snapshot E:/EFI_Backups/external-esp/<指纹>/<时间> --backup-root E:/EFI_Backups --execute
+```
 
-   同步 `dist/EFI` 到外置 ESP 后重启。看门狗进入用户态后约 180 秒内检查同一 WindowServer 的翻转计数；失败则关机，使用 E 盘历史快照恢复：
-
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File windows\restore-efi.ps1 -DiskNumber 1 -Snapshot E:\EFI_Backups\external-esp\<指纹>\<时间> -ExpectedTarget <指纹> -Execute
-   ```
-
-   加速阶段会放宽 SIP 并关闭 AMFI；安装脚本还会禁止睡眠。恢复 EFI 后仍要用 setup 阶段启动并运行 `sudo bash tools/graphics_macos.sh uninstall` 清理组件。
+图形脚本会核对组件哈希并禁止睡眠；恢复 EFI 后仍需在 Tahoe 中运行 `sudo bash tools/graphics_macos.sh uninstall` 清理用户态组件。
 
 ## 逐项启用可选功能
 

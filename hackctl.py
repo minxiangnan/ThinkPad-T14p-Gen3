@@ -678,7 +678,7 @@ def cmd_rollback(store: Store, args) -> int:
                 continue
             parts = Path(rel).parts
             if (len(parts) < 3 or parts[0] != 'dist' or '..' in parts or Path(rel).is_absolute()
-                    or parts[1] not in ('EFI', 'EFI-setup', 'EFI-graphics', 'EFI-test')
+                    or parts[1] != 'EFI'
                     or not _is_within(dst, store.root / 'dist' / parts[1]) or not _is_within(dst, store.root)):
                 raise LoopError(f'outside candidate directory: {rel}')
             ready.append((src, dst, rel))

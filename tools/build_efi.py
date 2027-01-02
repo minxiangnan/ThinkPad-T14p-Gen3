@@ -251,7 +251,7 @@ def find_madt(folder):
     sys.exit('no apic.dat in %s' % folder)
 
 
-def configure(sample, kext_add, madt_table, identity, mode='safe', features=()):
+def configure(sample, kext_add, madt_table, identity, features=()):
     c = plistlib.loads(sample)
     for key in [k for k in c if k.startswith('#')]:
         del c[key]
@@ -288,11 +288,9 @@ def configure(sample, kext_add, madt_table, identity, mode='safe', features=()):
     m['BlessOverride'], m['Entries'], m['Tools'] = [], [], [
         {'Arguments': '', 'Auxiliary': True, 'Comment': '', 'Enabled': True, 'Flavour': 'OpenShell:UEFIShell:Shell',
          'FullNvramAccess': False, 'Name': 'OpenShell', 'Path': 'OpenShell.efi', 'RealPath': False, 'TextMode': False}]
-    # 首装盘和 Windows 可能同时存在。安全版直接显示恢复镜像，等待用户选定安装阶段，
-    # 避免倒计时后误进 Windows。已安装系统的过渡、加速版继续使用原有菜单行为。
+    # 唯一完整 EFI 保持可见菜单和短倒计时，避免安装盘或 Windows 同时存在时误选入口。
     m['Boot'].update(HibernateMode='None', PickerMode='External', PickerVariant='Acidanthera\\GoldenGate', PickerAttributes=17,
-                     PollAppleHotKeys=True, ShowPicker=True, Timeout=0 if mode == 'safe' else 10,
-                     HideAuxiliary=mode != 'safe')
+                     PollAppleHotKeys=True, ShowPicker=True, Timeout=10, HideAuxiliary=False)
     # PickerAttributes 17 = 1（使用卷自带图标）+ 16（允许鼠标指针）。
     # 日志：Target 67 = 1（启用）+ 2（屏幕）+ 64（写入 EFI 分区根目录的 opencore-日期.txt）。
     # DisplayLevel 0x80000042 = 错误 + 警告 + 一般信息；更细的级别会明显拖慢启动。
@@ -307,16 +305,15 @@ def configure(sample, kext_add, madt_table, identity, mode='safe', features=()):
     nv['Add'][APPLE].update({
         'boot-args': BOOT_ARGS, 'csr-active-config': bytes(4), 'prev-lang:kbd': b'zh-Hans:252',
         'bluetoothExternalDongleFailed': bytes(1), 'bluetoothInternalControllerInfo': bytes(14)})
-    # mode：safe = 安全版；setup = 安装或卸载加速组件时用的过渡版；graphics = 加速版。
-    if mode != 'safe':
-        nv['Add'][APPLE]['boot-args'] += GRAPHICS_ARGS if mode == 'graphics' else SETUP_ARGS
-        nv['Add'][APPLE]['csr-active-config'] = GRAPHICS_CSR
-    if mode == 'graphics':
-        nv['Add'][APPLE]['xegfx-disp-bootarm'] = bytes(4)
-        # XeGfx 自己接管屏幕；无加速的 UEFIGraphicsFB 必须让位，否则两者会抢同一个显示输出。
-        for entry in k['Add']:
-            if entry['BundlePath'] == 'UEFIGraphicsFB.kext':
-                entry['Enabled'] = False
+    # 唯一 EFI 直接包含完整图形配置；XeGfx 用户态组件仍需在 macOS 中独立安装。
+    # 25G450 尚未完成真机验证，构建可以复现，但验收状态必须保持“待验证”。
+    nv['Add'][APPLE]['boot-args'] += GRAPHICS_ARGS
+    nv['Add'][APPLE]['csr-active-config'] = GRAPHICS_CSR
+    nv['Add'][APPLE]['xegfx-disp-bootarm'] = bytes(4)
+    # XeGfx 自己接管屏幕；无加速的 UEFIGraphicsFB 必须让位，避免两者抢显示输出。
+    for entry in k['Add']:
+        if entry['BundlePath'] == 'UEFIGraphicsFB.kext':
+            entry['Enabled'] = False
     for name in features:
         wanted, args = FEATURES[name]
         nv['Add'][APPLE]['boot-args'] += args
@@ -530,22 +527,16 @@ def main():
     ap.add_argument('--smbios', action='store_true', help='generate a private serial/MLB/UUID/ROM')
     ap.add_argument('--local-identity', action='store_true', help='只复用本机 state/smbios.json，不生成新身份')
     ap.add_argument('--graphics', action='store_true',
-                    help='将唯一的 dist/EFI 构建为最终图形加速版；会关闭 UEFIGraphicsFB，必须先备份当前 EFI')
-    ap.add_argument('--graphics-stage', choices=('setup', 'graphics'),
-                    help='仅更新唯一的 dist/EFI：setup 保留普通 framebuffer 供安装组件，graphics 为最终加速模式；不产生第二份 EFI')
+                    help='兼容旧命令；唯一 dist/EFI 始终使用完整图形配置')
     ap.add_argument('--features', default='', metavar='名称,名称',
-                    help='在唯一的 dist/EFI 中启用可选功能：%s；加速阶段使用 --graphics 或 --graphics-stage graphics' % '、'.join(FEATURES))
+                    help='在唯一的完整 dist/EFI 中额外启用可选功能：%s' % '、'.join(FEATURES))
     a = ap.parse_args()
     features = [f for f in a.features.split(',') if f]
     for f in features:
         if f not in FEATURES:
             ap.error('未知功能 %s，可选：%s' % (f, '、'.join(FEATURES)))
-    if a.graphics and a.graphics_stage:
-        ap.error('--graphics 与 --graphics-stage 不能同时使用')
-    if a.graphics_stage == 'graphics':
-        a.graphics = True
-    if 'sleep' in features and not (a.graphics and a.acpi):
-        ap.error('sleep 需要显卡加速驱动负责熄屏和恢复画面，还要核对固件，请使用 --graphics 或 --graphics-stage graphics，并同时提供 --acpi')
+    if 'sleep' in features and not a.acpi:
+        ap.error('sleep 需要显卡加速驱动负责熄屏和恢复画面，还要核对固件，请同时提供 --acpi')
     if 'usbmap' in features and not USBMAP.is_file():
         ap.error('还没有 %s，请先在 T14p 上运行 tools/usbmap_macos.py' % USBMAP.relative_to(ROOT))
 
@@ -617,21 +608,17 @@ def build(stage, a, table, previous, features):
 
     def finish(folder, mode, features=()):
         config = folder / 'OC/config.plist'
-        config.write_bytes(plistlib.dumps(configure(sample, kext_add, table, identity, mode, features), sort_keys=False))
+        config.write_bytes(plistlib.dumps(configure(sample, kext_add, table, identity, features), sort_keys=False))
         verify_files(folder)
         check = run_tool(oc, 'ocvalidate', str(config))
         print((check.stdout + check.stderr).strip())
         if check.returncode:
             sys.exit('ocvalidate reported problems')
 
-    # 只生成一份当前 EFI。图形加速和可选功能都直接进入这份配置，
-    # 使用前必须先完成 E:\\EFI_Backups 备份；失败时从 Windows 恢复上一份快照。
-    mode = 'graphics' if a.graphics else (a.graphics_stage or 'safe')
-    finish(efi, mode, features)
-    if mode == 'setup':
-        print('唯一 dist/EFI 已配置为图形组件安装阶段：保留 UEFIGraphicsFB，不生成第二份 EFI')
-    elif mode == 'graphics':
-        print('唯一 dist/EFI 已配置为最终图形加速模式：关闭 UEFIGraphicsFB，不生成第二份 EFI')
+    # 只生成一份完整功能 EFI；图形配置和可选功能都直接进入这份配置。
+    # 使用前必须先完成外置快照；失败时恢复上一份唯一 EFI。
+    finish(efi, features)
+    print('唯一 dist/EFI 已配置为完整功能图形模式；不生成第二份 EFI')
     if features:
         print('唯一 dist/EFI 启用的功能：' + '、'.join(features))
     if not a.smbios:

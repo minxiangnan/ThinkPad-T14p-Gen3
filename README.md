@@ -42,12 +42,12 @@ T14p 的固件把 USB、触控板、声卡和网卡放在条件块里，后面�
 
 1. **在 T14p 的 Windows 中采集硬件信息**（采集只读；推送是单独一步），以管理员身份运行：
 
-   ```powershell
-   cd $env:USERPROFILE\Downloads
+   ```bash
+   cd ~/Downloads
    git clone https://github.com/minxiangnan/ThinkPad-T14p-Gen3.git
    cd ThinkPad-T14p-Gen3
-   powershell -ExecutionPolicy Bypass -File .\tools\collect_windows.ps1
-   powershell -ExecutionPolicy Bypass -File .\tools\push_dump.ps1
+   python3 tools/collect_windows.py
+   python3 tools/push_dump.py
    ```
 
    结果在 `t14p-dump`，第二个脚本把它提交并推送到本仓库，**内容公开**。本机硬件序列号、UUID 和 MAC 已获授权公开；系统密钥和凭据仍禁止提交。

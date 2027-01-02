@@ -44,44 +44,29 @@
     "G3": [
       "state/g0/**",
       "state/manual/*.json",
-      "dist/EFI/**",
-      "dist/EFI-graphics/**",
-      "dist/EFI-test/**",
-      "dist/EFI-setup/**"
+      "dist/EFI/**"
     ],
     "G4": [
       "state/g0/**",
       "state/manual/*.json",
-      "dist/EFI/**",
-      "dist/EFI-graphics/**",
-      "dist/EFI-test/**",
-      "dist/EFI-setup/**"
+      "dist/EFI/**"
     ],
     "G5": [
       "state/g0/**",
       "state/manual/*.json",
-      "dist/EFI/**",
-      "dist/EFI-graphics/**",
-      "dist/EFI-test/**",
-      "dist/EFI-setup/**"
+      "dist/EFI/**"
     ],
     "G6": [
       "state/g0/**",
       "state/manual/*.json",
-      "dist/EFI/**",
-      "dist/EFI-graphics/**",
-      "dist/EFI-test/**",
-      "dist/EFI-setup/**"
+      "dist/EFI/**"
     ],
     "G7": [
       "state/g0/**",
       "state/manual/*.json",
       "state/stress-result.json",
       "state/reports/latest-G*.json",
-      "dist/EFI/**",
-      "dist/EFI-graphics/**",
-      "dist/EFI-test/**",
-      "dist/EFI-setup/**"
+      "dist/EFI/**"
     ]
   }
 }

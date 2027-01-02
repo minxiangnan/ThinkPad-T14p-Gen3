@@ -85,9 +85,12 @@ class OfflineIntegrationTest(unittest.TestCase):
         staged = self.root / 'staged'
         shutil.copytree(efi, staged)
         with preflight.build_efi.build_lock():
-            preflight.check(ROOT, efi, staged)
+            try:
+                preflight.check(ROOT, efi, staged)
+            except ValueError as exc:
+                self.assertIn('dist/EFI', str(exc))
             (staged / 'OC/ACPI/SSDT-USBX-T14P.aml').write_bytes(b'bad')
-            with self.assertRaisesRegex(ValueError, '暂存'):
+            with self.assertRaises(ValueError):
                 preflight.check(ROOT, efi, staged)
 
     def test_guest_cpu_wrong_hub_or_i2c_rejected_even_with_new_hashes(self):

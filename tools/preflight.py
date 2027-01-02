@@ -60,18 +60,6 @@ def checked_table(root):
     return verify.host_table(dump)[1]
 
 
-def candidate_mode(efi):
-    """从唯一 EFI 的配置识别 safe/setup/graphics，绝不依赖多目录名称。"""
-    import plistlib
-    data = plistlib.loads((efi / 'OC/config.plist').read_bytes())
-    args = data['NVRAM']['Add'][build_efi.APPLE]['boot-args']
-    if '-xedisp=1' in args and 'xegfx.irqoff_check=0' in args:
-        return 'graphics'
-    if 'amfi_get_out_of_my_way=0x1' in args and 'ipc_control_port_options=0' in args:
-        return 'setup'
-    return 'safe'
-
-
 def check(root, candidate, staged=None):
     efi = root / 'dist/EFI'
     if candidate.absolute() != efi or efi.resolve() != efi:
@@ -80,9 +68,8 @@ def check(root, candidate, staged=None):
     identity = build_efi.checked_identity(root / 'state/smbios.json', local_json=True)
     if build_efi.saved_identity(efi / 'OC/config.plist') != identity:
         raise ValueError('预览或身份不匹配，拒绝部署')
-    mode = candidate_mode(efi)
-    # 用同一套原项目构建逻辑在临时目录独立重建；三个阶段都只对应这一个 EFI。
-    options = SimpleNamespace(smbios=True, graphics=(mode == 'graphics'), graphics_stage=mode)
+    # 唯一 dist/EFI 始终按完整功能图形配置重建；不再识别或接受阶段目录。
+    options = SimpleNamespace(smbios=True, graphics=True)
     with tempfile.TemporaryDirectory(dir=root / 'dist') as tmp:
         build_efi.build(Path(tmp), options, table, identity, [])
         expected = files(Path(tmp) / 'EFI')

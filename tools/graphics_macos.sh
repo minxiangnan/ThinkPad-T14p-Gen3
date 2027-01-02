@@ -49,7 +49,7 @@ check_machine() {
   local build; build=$(sw_vers -buildVersion)
   [ "$build" = "$BUILD_OK" ] || [ "${T14P_EXPERIMENTAL:-0}" = 1 ] ||
     die "当前系统是 $build，组件只在 $BUILD_OK（26.7.3）上验证过。25G450 尚未验证；确实要做单变量实验，请显式执行 sudo env T14P_EXPERIMENTAL=1 bash tools/graphics_macos.sh install"
-  sysctl -n kern.bootargs | grep 'amfi_get_out_of_my_way=0x1' >/dev/null || die '请先用唯一 EFI 的 setup 阶段启动（build_efi.py --graphics-stage setup）'
+  sysctl -n kern.bootargs | grep 'amfi_get_out_of_my_way=0x1' >/dev/null || die '请先用唯一完整 EFI 启动；它已包含图形实验所需的启动配置'
 }
 
 # write_job <标签> <脚本名>：生成开机运行一次的守护任务。
@@ -206,8 +206,8 @@ EOF
   fi
   touch "$STATE/armed" "$STATE/installed"
   trap - EXIT
-  echo '组件安装完成。请回 Windows/WSL 先备份当前 EFI，再用 build_efi.py --graphics-stage graphics 更新唯一的 dist/EFI，然后重启。进入用户态后检查约 180 秒，超时尝试卸载，成功才重启。'
-  echo '自动卸载后或无法启动时，从 Windows 用 restore-efi.ps1 恢复 setup 前的快照。手动卸载：用 setup 阶段启动，再运行 sudo bash tools/graphics_macos.sh uninstall'
+  echo '组件安装完成。继续使用同一份完整 dist/EFI，不切换 EFI。进入用户态后检查约 180 秒，超时尝试卸载，成功才重启。'
+  echo '自动卸载后或无法启动时，用 python windows/efi.py restore 恢复上一份快照；手动卸载仍运行 sudo bash tools/graphics_macos.sh uninstall'
 }
 
 do_uninstall() {

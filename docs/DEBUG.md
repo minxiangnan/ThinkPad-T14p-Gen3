@@ -34,16 +34,9 @@ sudo bash tools/collect_macos.sh
 - 看到 `Already started` 时检查 `EFI/BOOT/.contentVisibility`。它应为 8 字节的 `Disabled`，复制时漏掉隐藏文件会让 OpenCore 菜单列出自身。
 - 资源缺失时会自动退回文字菜单，不影响启动。
 
-## 唯一 EFI 的逐步阶段
+## 唯一完整 EFI
 
-仓库只维护一个 `dist/EFI`，不再生成或切换多个 EFI 目录。每次改变阶段前，先用
-`windows/backup-efi.ps1` 把外置 ESP 保存到 `E:\EFI_Backups`；失败时用
-`windows/restore-efi.ps1` 恢复上一份快照。
-
-| 阶段 | 生成方式 | 用途 |
-|---|---|---|
-| safe | 默认构建 | 无显卡加速，SIP 完整；首次安装和排错用它 |
-| setup | `--graphics-stage setup` | 同一份 EFI 安装/卸载加速组件；保留普通 framebuffer，但放宽 SIP/AMFI |
-| graphics | `--graphics-stage graphics` | 同一份 EFI 的最终加速阶段；关闭 UEFIGraphicsFB，系统防护变弱 |
-
-**不要在组件未安装前进入 graphics 阶段**：它关闭普通显示驱动，组件未就绪时可能黑屏。
+仓库只维护一个 `dist/EFI`，图形、网络、输入和已启用功能都合并在同一份配置中。
+修改实体 ESP 前先执行 `python windows/efi.py backup --disk <外置盘> --execute`，失败时
+使用同一入口的 `restore` 恢复历史快照。25G450 的 XeGfx 仍必须以真机日志和 Metal
+探针验收，离线构建通过不能写成已修复。

@@ -2,15 +2,20 @@
 import ctypes as ct
 import json
 import os
+import platform
 from pathlib import Path
 import struct
 import subprocess
 import tempfile
-import winreg
+try:
+    import winreg
+except ImportError:  # Linux/macOS 只允许导入模块做离线测试，真实采集必须在 Windows 执行。
+    winreg = None
 
 HERE = Path(__file__).resolve().parent
-KERNEL = ct.WinDLL('kernel32', use_last_error=True)
-KERNEL.CreateFileW.restype = ct.c_void_p
+KERNEL = ct.WinDLL('kernel32', use_last_error=True) if os.name == 'nt' else None
+if KERNEL is not None:
+    KERNEL.CreateFileW.restype = ct.c_void_p
 
 
 def cpu_records():
@@ -69,23 +74,47 @@ def hub_protocols(instance):
         KERNEL.CloseHandle(handle)
 
 
+def _device_rows():
+    """用 Windows 自带 pnputil 读取设备 ID；不调用 PowerShell 或 WMI 脚本。"""
+    try:
+        text = subprocess.check_output(['pnputil.exe', '/enum-devices', '/connected', '/deviceids'], text=True, errors='replace', timeout=90)
+    except (OSError, subprocess.CalledProcessError):
+        return []
+    rows = []
+    current = None
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith('Instance ID:'):
+            if current: rows.append(current)
+            instance = line.split(':', 1)[1].strip()
+            parts = instance.split('\\')
+            current = {'bus': parts[0], 'id': parts[1] if len(parts) > 1 else '', 'class': '', 'name': '', 'status': 'Present', 'instance': instance}
+        elif current and line.startswith('Device Description:'):
+            current['name'] = line.split(':', 1)[1].strip()
+    if current: rows.append(current)
+    wanted = ('PCI\\', 'USB\\', 'ACPI\\', 'INTELAUDIO\\', 'DISPLAY\\')
+    return [row for row in rows if any(str(row.get('instance', '')).startswith(prefix) for prefix in wanted)]
+
+
+def _host_info():
+    """从注册表和标准库取得最少宿主信息，无法取得的字段留空并由 G0 报告。"""
+    model = bios = ''
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'SYSTEM\\CurrentControlSet\\Control\\SystemInformation') as key:
+            model = str(winreg.QueryValueEx(key, 'SystemProductName')[0])
+    except OSError:
+        pass
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'HARDWARE\\DESCRIPTION\\System\\BIOS') as key:
+            bios = str(winreg.QueryValueEx(key, 'BIOSVersion')[0])
+    except OSError:
+        pass
+    return {'model': model, 'bios': bios, 'cpu': platform.processor(), 'devices': _device_rows()}
+
+
 def capture(dest):
-    # 不保存 MAC、磁盘序列号、USB 实例尾缀或 SMBIOS 身份。
-    cmd = r'''
-$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
-$devs = @(Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -match '^(PCI|USB|ACPI|INTELAUDIO|DISPLAY)\\' } | ForEach-Object {
-    $parts=$_.InstanceId.Split([char]92)
-    $row=[ordered]@{bus=$parts[0];id=$parts[1];class=$_.Class;name=$_.FriendlyName;status=$_.Status}
-    if ($parts[1] -match '^(ROOT_HUB30|ELAN0676|LEN0071|LEN41E2)$') {
-        $row.paths=@((Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName DEVPKEY_Device_LocationPaths).Data)
-        if ($parts[1] -match '^(ROOT_HUB30|LEN41E2)$') { $row.instance=$_.InstanceId }
-    }
-    $row
-})
-[ordered]@{model=(Get-CimInstance Win32_ComputerSystem).Model;bios=(Get-CimInstance Win32_BIOS).SMBIOSBIOSVersion.Trim();cpu=(Get-CimInstance Win32_Processor).Name;devices=$devs} | ConvertTo-Json -Depth 6 -Compress
-'''
-    ps = Path(os.environ['SystemRoot']) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
-    host = json.loads(subprocess.check_output([ps, '-NoProfile', '-NonInteractive', '-Command', cmd], timeout=90))
+    # 不保存 MAC、磁盘序列号、USB 实例尾缀或 SMBIOS 身份；所有采集均为 Python 原生实现。
+    host = _host_info()
     host['source'] = 'windows-21ru-v1'
     host['cpuid'] = cpu_records()
     (dest / 'acpi').mkdir()
@@ -93,12 +122,16 @@ $devs = @(Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -match '^(PC
     for name in ['DSDT', 'APIC', 'MCFG', 'ECDT', 'DMAR', 'FACP', 'HPET', 'LPIT', 'NHLT']:
         (dest / 'acpi' / (name + '.aml')).write_bytes(firmware(name))
     for row in host['devices']:
-        instance = row.pop('instance', None)
-        if row['id'] == 'ROOT_HUB30':
+        instance = row.get('instance')
+        if row['id'] == 'ROOT_HUB30' and instance:
             row['protocols'] = hub_protocols(instance)
-        if row['id'] == 'LEN41E2':
+        if row['id'] == 'LEN41E2' and instance:
             key = 'SYSTEM\\CurrentControlSet\\Enum\\' + instance + '\\Device Parameters'
-            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key) as reg:
-                panel = winreg.QueryValueEx(reg, 'EDID')[0]
-            (dest / 'edid/LEN41E2.bin').write_bytes(panel)
+            try:
+                with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key) as reg:
+                    panel = winreg.QueryValueEx(reg, 'EDID')[0]
+                (dest / 'edid/LEN41E2.bin').write_bytes(panel)
+            except OSError:
+                pass
+        row.pop('instance', None)
     (dest / 'windows-host.json').write_text(json.dumps(host, ensure_ascii=False, indent=2), encoding='utf-8')
