@@ -7,7 +7,7 @@
 
     python3 tools/build_efi.py --features mic          # 另外生成 dist/EFI-test，启用可选功能（见 FEATURES）
 
-Output: dist/EFI. dist/ and .cache/ are git-ignored; an EFI built with --smbios must never be published.
+构建输出保存在 dist/EFI。仅将通过预检的本机部署包和对应身份同步到 deploy/21RU/，不提交整个缓存。
 """
 import argparse, concurrent.futures, copy, hashlib, io, json, os, platform, plistlib, secrets, shutil, subprocess, sys, urllib.request, uuid, zipfile
 import tempfile

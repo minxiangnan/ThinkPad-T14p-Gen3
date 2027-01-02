@@ -26,7 +26,7 @@ sudo bash tools/collect_macos.sh
 1. 拍下屏幕最后几行，要清晰完整。
 2. 把外置盘接到另一台电脑，取出根目录的 `opencore-*.txt` 和 `panic-*.txt`。
 
-不要公开 `config.plist`，它含有生成的序列号。
+本机部署版完整 `config.plist` 及生成的身份按机主授权在 `deploy/21RU/` 公开，排错日志仍按采集流程单独检查，不要混入账号凭据。
 
 ## 图形菜单
 

@@ -81,7 +81,7 @@ python -X utf8 -I -B tools/preflight.py --package
 wsl.exe -d Ubuntu --exec /bin/bash tools/smoke_uefi.sh
 ```
 
-最后一条可选，需要 Ubuntu 的 `qemu-system-x86 ovmf-generic dosfstools mtools`。用临时虚拟 USB 和临时 OVMF 变量区启动，不连接物理盘或网络，只查日志和 `dist/uefi-smoke-*/menu.ppm`。正式成品是 **`dist/EFI`**；`dist/T14p-21RU-safe-*/` 另存私有 ZIP 与 SHA-256。解压后将 `EFI` 文件夹和 `recovery_network.sh` 放在安装 U 盘对应 FAT32 卷根目录，不要套成 `EFI/EFI`。含私人身份，禁止公开。**单独的 EFI 只能启动引导器**，必须另备下述 Apple 恢复文件或完整安装介质；保留另一只可启动救援盘。
+最后一条可选，需要 Ubuntu 的 `qemu-system-x86 ovmf-generic dosfstools mtools`。用临时虚拟 USB 和临时 OVMF 变量区启动，不连接物理盘或网络，只查日志和 `dist/uefi-smoke-*/menu.ppm`。正式成品是 **`dist/EFI`**；`dist/T14p-21RU-safe-*/` 保存本次打包结果。机主授权公开的[部署目录](../deploy/21RU/)提供相同内容的 [ZIP](../deploy/21RU/T14p-21RU-Tahoe-EFI.zip)、SHA-256、完整 `config.plist` 和 `smbios.json`。本机重新检出时，确认 `state/smbios.json` 不存在后可从部署目录复制该文件；已有身份不覆盖。解压后将 `EFI` 文件夹和 `recovery_network.sh` 放在安装 U 盘对应 FAT32 卷根目录，不要套成 `EFI/EFI`。其中的身份只供这台机器使用，其他设备须自行生成。**单独的 EFI 只能启动引导器**，必须另备下述 Apple 恢复文件或完整安装介质；保留另一只可启动救援盘。
 
 首装只使用外置 USB SSD。`windows/install-efi.ps1 -DiskNumber <核对过的外置盘号> -SourceEfi dist/EFI` 默认只预检，不制作 Apple 恢复盘。仅在明确核实目标盘、具备备份和救援介质后才使用预演命令中的 `-ExpectedTarget <摘要> -Execute`。正式执行重新核对磁盘唯一标识、磁盘 GUID 和 ESP GUID；拒绝 Disk 0、系统盘、非 USB、非 GPT 和已有任何 EFI 目录的目标。只向尚无 EFI 目录的外置 ESP 暂存、回读并改名，不用于覆盖升级。切勿向 Windows ESP 写入。
 
@@ -118,7 +118,7 @@ Windows 用 `python hackctl.py attempt new --gate G1 --hypothesis "安全版启�
 
 默认读取仓库中的 `t14p-dump/acpi`。目录缺失且省略 `--acpi` 时会使用 BIOS 1.26 的应急 MADT，跳过 DSDT 核对。正式安装请显式指定实机固件目录。
 
-构建器先在临时目录里校验全部所选版本，再把旧版移到打印出的 `dist/previous-*/`，保留未请求的版本。已有私人身份时，省略 `--smbios` 的预览会放到 `dist/preview/`。所有备份都随同私人身份留在本机。回退时复制备份目录里的整个 `EFI` 文件夹。
+构建器先在临时目录里校验全部所选版本，再把旧版移到打印出的 `dist/previous-*/`，保留未请求的版本。已有私人身份时，省略 `--smbios` 的预览会放到 `dist/preview/`。本地保留旧版备份；当前部署版及本机身份同步到 `main` 的 `deploy/21RU/`。回退时复制备份目录里的整个 `EFI` 文件夹。
 
 ## 失败时要留下什么
 

@@ -5,7 +5,7 @@
 > [!WARNING]
 > **当前处于 v0.3 首次引导准备阶段，T14p 真机首启待测。** 安全版通过了 `ocvalidate` 和实机固件离线检查。Tahoe 26.7.5（25G450）在单核虚拟机中已启动恢复环境的 `launchd`。模拟条件和限制见[启动记录](docs/ROADMAP.md#模拟启动记录)。下表硬件信息来自 Windows 采集。
 
-本机 Windows + Ubuntu WSL 路径见[首装部署](docs/INSTALL.md#本机-windows-与-wsl-部署)。只用原仓库构建的 `dist/EFI`；私人 ZIP 留在本机，**不含 Apple 安装器或恢复镜像**。2027-01-02 实采 G0 和虚拟 USB 的 OpenCore 菜单通过，不代表真机启动、联网或图形加速通过。
+本机 Windows + Ubuntu WSL 路径见[首装部署](docs/INSTALL.md#本机-windows-与-wsl-部署)。只用原仓库构建的 `dist/EFI`；[下载完整部署 ZIP](deploy/21RU/T14p-21RU-Tahoe-EFI.zip) · [SHA-256](deploy/21RU/T14p-21RU-Tahoe-EFI.zip.sha256) · [核对配置和身份](deploy/21RU/)。**包含本机完整 SMBIOS，不含 Apple 安装器或恢复镜像**。2027-01-02 实采 G0 和虚拟 USB 的 OpenCore 菜单通过，不代表真机启动、联网或图形加速通过。
 
 ## 硬件与状态
 
@@ -50,7 +50,7 @@ T14p 的固件把 USB、触控板、声卡和网卡放在条件块里，后面�
    powershell -ExecutionPolicy Bypass -File .\tools\push_dump.ps1
    ```
 
-   结果在 `t14p-dump`，第二个脚本把它提交并推送到本仓库，**内容公开**。推送前会检查是否含本机序列号、UUID 或 MAC，发现就停止。
+   结果在 `t14p-dump`，第二个脚本把它提交并推送到本仓库，**内容公开**。本机硬件序列号、UUID 和 MAC 已获授权公开；系统密钥和凭据仍禁止提交。
 
 2. **在 Mac 或 Linux 上拉取本仓库，检查并构建**（需要 Python 3.8+）：
 
@@ -78,7 +78,7 @@ T14p 的固件把 USB、触控板、声卡和网卡放在条件块里，后面�
 
 ## 隐私
 
-`t14p-dump/` 是公开的硬件采集结果。`dist/`、`*.aml` 和 OpenCore 日志被 `.gitignore` 排除；不要公开带序列号的 `config.plist`。
+`t14p-dump/` 是公开的硬件采集结果。`dist/`、`*.aml` 和 OpenCore 日志被 `.gitignore` 排除；核验后的本机完整部署包、配置和身份统一提交到 `main` 的 `deploy/21RU/`。其他设备请自行生成唯一身份，勿复用本机标识。
 
 ## 许可证
 

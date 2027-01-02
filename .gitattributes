@@ -1,4 +1,6 @@
 t14p-dump/** -text
+# 保留部署原件的精确字节，使 Windows 检出后的配置与 ZIP 内文件仍能直接比对。
+/deploy/21RU/** -text
 # Recovery 与 WSL 的 bash 都按 LF 解析，避免 Windows 检出时给解释器名附加回车。
 /tools/*.sh text eol=lf
 /macos/scripts/*.sh text eol=lf

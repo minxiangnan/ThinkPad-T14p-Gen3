@@ -98,7 +98,7 @@ def package(efi, expected):
         archive.rename(path)
     sha = digest(path.open('rb'))
     path.with_suffix('.zip.sha256').write_text(f'{sha}  {path.name}\n', encoding='ascii')
-    print('仅供本机使用，禁止上传：', path, sha)
+    print('本机部署包已核验，按 AGENTS.md 同步到 deploy/21RU/：', path, sha)
 
 
 def main():
