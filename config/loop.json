@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "device": "Lenovo ThinkPad T14p Gen 3 (21RUA001CD, 21RU)",
+  "device_short": "t14p-gen3-21ru",
+  "target_os": "macOS Tahoe 26 / Darwin 25，安装时最新正式版",
+  "boot_strategy": "external USB SSD with its own EFI partition; internal NVMe (Disk 0, Windows) is never written",
+  "boot_budget": 300,
+  "default_ttl_hours": 192,
+  "max_rollbacks_per_attempt": 1,
+  "gates": [
+    "G0",
+    "G1",
+    "G2",
+    "G3",
+    "G4",
+    "G5",
+    "G6",
+    "G7"
+  ],
+  "gate_titles": {
+    "G0": "Windows 实机采集，与仓库固件及 MADT、DSDT 补丁交叉核验",
+    "G1": "Install & boot macOS Tahoe, UEFIGraphicsFB, GUI desktop at 3072x1920",
+    "G2": "Base IO: Ethernet, keyboard, battery, audio, camera",
+    "G3": "Arc 130T acceleration via WTLIntelGfx (Metal, WindowServer, 120Hz)",
+    "G4": "ELAN0676 触控板与 VoodooI2C 轮询",
+    "G5": "BE201 Wi-Fi 联网及蓝牙外设",
+    "G6": "S0ix sleep/wake & power",
+    "G7": "至少 168 小时连续运行，覆盖五类工作负载，零崩溃、死机和桌面重启"
+  },
+  "artifacts": {
+    "G0": [
+      "state/g0/**"
+    ],
+    "G1": [
+      "state/g0/**",
+      "state/manual/*.json",
+      "dist/EFI/**"
+    ],
+    "G2": [
+      "state/g0/**",
+      "state/manual/*.json",
+      "dist/EFI/**"
+    ],
+    "G3": [
+      "state/g0/**",
+      "state/manual/*.json",
+      "dist/EFI/**",
+      "dist/EFI-graphics/**",
+      "dist/EFI-test/**",
+      "dist/EFI-setup/**"
+    ],
+    "G4": [
+      "state/g0/**",
+      "state/manual/*.json",
+      "dist/EFI/**",
+      "dist/EFI-graphics/**",
+      "dist/EFI-test/**",
+      "dist/EFI-setup/**"
+    ],
+    "G5": [
+      "state/g0/**",
+      "state/manual/*.json",
+      "dist/EFI/**",
+      "dist/EFI-graphics/**",
+      "dist/EFI-test/**",
+      "dist/EFI-setup/**"
+    ],
+    "G6": [
+      "state/g0/**",
+      "state/manual/*.json",
+      "dist/EFI/**",
+      "dist/EFI-graphics/**",
+      "dist/EFI-test/**",
+      "dist/EFI-setup/**"
+    ],
+    "G7": [
+      "state/g0/**",
+      "state/manual/*.json",
+      "state/stress-result.json",
+      "state/reports/latest-G*.json",
+      "dist/EFI/**",
+      "dist/EFI-graphics/**",
+      "dist/EFI-test/**",
+      "dist/EFI-setup/**"
+    ]
+  }
+}

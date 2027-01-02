@@ -5,6 +5,8 @@
 > [!WARNING]
 > **当前处于 v0.3 首次引导准备阶段，T14p 真机首启待测。** 安全版通过了 `ocvalidate` 和实机固件离线检查。Tahoe 26.7.5（25G450）在单核虚拟机中已启动恢复环境的 `launchd`。模拟条件和限制见[启动记录](docs/ROADMAP.md#模拟启动记录)。下表硬件信息来自 Windows 采集。
 
+本机 Windows + Ubuntu WSL 路径见[首装部署](docs/INSTALL.md#本机-windows-与-wsl-部署)。只用原仓库构建的 `dist/EFI`；私人 ZIP 留在本机，**不含 Apple 安装器或恢复镜像**。2027-01-02 实采 G0 和虚拟 USB 的 OpenCore 菜单通过，不代表真机启动、联网或图形加速通过。
+
 ## 硬件与状态
 
 | 硬件 | 本机 | 方案 | 状态 |
@@ -15,7 +17,7 @@
 | 屏幕 | MNE507ZA2-3，3072×1920，120 Hz | 随图形栈处理 | 待测 |
 | Wi-Fi | Intel BE201 `8086:7740` | [BE201 专用驱动](https://github.com/wqhqq1/Airportitlwm-BE201) 1.4.4 | 待测；作者在 26.7.3 上使用 |
 | 蓝牙 | Intel BE201 `8087:0037` | 同一套驱动的蓝牙组件 | 待测；作者在 26.7.3 上使用 |
-| 有线 | I219-V `8086:57A1` | 自行编译的 IntelMausiEthernet 3.1.0，含本型号专用补丁 | 待测 |
+| 有线 | I219-V `8086:57A1` | 自行编译的 IntelMausiEthernet 3.1.0，含本型号专用补丁 | 构建核对专版，Recovery 插线下载待测 |
 | 声卡 | Realtek ALC257 `10EC:0257`，控制器 `8086:7728` | SimpleHDA 1.0.3 + `alcid=18` | 待测；同款芯片在 ThinkBook 的 26.7.3 上正常 |
 | 键盘 / 小红点 | PS/2，`LEN0071` / `LEN0321` | VoodooPS2 | 待测 |
 | 触控板 | `ELAN0676`，I2C0 `8086:7778` | DSDT 补丁 + VoodooI2C 轮询 | 待测 |

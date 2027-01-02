@@ -17,6 +17,8 @@
 
 - [ ] OpenCore 菜单出现
 - [ ] 14 个核心全部启动
+- [x] 2027-01-02：本机 Windows 实采 G0 通过，WSL 生成私人安全版，Windows 独立重建 158 个文件一致。WSL 的 QEMU 10.2.1 + OVMF 从临时 FAT32 USB 进入 OpenCore 1.0.9 菜单（`Showing menu`），未带 Apple 镜像，未启动 XNU。
+- [ ] 机载 I219-V：在真实 Recovery 核实 `8086:57A1 → IntelMausi → enN`，插线获取地址、核实默认路由和 Apple HTTPS，再观察安装器实际下载
 - [ ] 进入恢复界面，键盘、小红点、USB 可用
 - [ ] 装到外置盘并进入桌面（此时界面卡顿是正常的）
 

@@ -61,9 +61,49 @@
    )
    ```
 
+### 本机 Windows 与 WSL 部署
+
+仅用于当前 21RUA001CD、R2WET44W。物理设备证据来自 Windows，不从 WSL 猜测硬件。以下操作在仓库根目录执行，不分区、不挂载 ESP。首次初始化才运行第一组；本机已有通过的 G0 时直接跳到第二组。不要覆盖已有状态或删除私人身份。
+
+```powershell
+python -X utf8 -I -B hackctl.py init
+python -X utf8 -I -B windows/build_offline.py --capture --check-only
+python -X utf8 -I -B hackctl.py attempt new --gate G0 --hypothesis "本机原表匹配" --change "验证宿主采集"
+python -X utf8 -I -B hackctl.py verify --gate G0 --apply
+python -X utf8 -I -B hackctl.py promote
+```
+
+已有同机 `host-*` 快照时用 `--snapshot <目录>` 代替 `--capture`，只导入原始证据。第一次配置依赖时需联网；此部署入口要求本机已保存并核对 `state/smbios.json`，不自动换号。不同机型、固件或身份不匹配时先查原因，不要修改校验值硬过。
+
+```powershell
+python -X utf8 -I -B windows/build_offline.py
+python -X utf8 -I -B tools/preflight.py --package
+wsl.exe -d Ubuntu --exec /bin/bash tools/smoke_uefi.sh
+```
+
+最后一条可选，需要 Ubuntu 的 `qemu-system-x86 ovmf-generic dosfstools mtools`。用临时虚拟 USB 和临时 OVMF 变量区启动，不连接物理盘或网络，只查日志和 `dist/uefi-smoke-*/menu.ppm`。正式成品是 **`dist/EFI`**；`dist/T14p-21RU-safe-*/` 另存私有 ZIP 与 SHA-256。解压后将 `EFI` 文件夹和 `recovery_network.sh` 放在安装 U 盘对应 FAT32 卷根目录，不要套成 `EFI/EFI`。含私人身份，禁止公开。**单独的 EFI 只能启动引导器**，必须另备下述 Apple 恢复文件或完整安装介质；保留另一只可启动救援盘。
+
+首装只使用外置 USB SSD。`windows/install-efi.ps1 -DiskNumber <核对过的外置盘号> -SourceEfi dist/EFI` 默认只预检，不制作 Apple 恢复盘。仅在明确核实目标盘、具备备份和救援介质后才使用预演命令中的 `-ExpectedTarget <摘要> -Execute`。正式执行重新核对磁盘唯一标识、磁盘 GUID 和 ESP GUID；拒绝 Disk 0、系统盘、非 USB、非 GPT 和已有任何 EFI 目录的目标。只向尚无 EFI 目录的外置 ESP 暂存、回读并改名，不用于覆盖升级。切勿向 Windows ESP 写入。
+
+### 机载 RJ45 在线安装检查
+
+插好网线，暂时断开 Wi-Fi、USB 网卡及其他网络。在 Recovery 的“实用工具 → 终端”执行 `ls /Volumes`，把示例卷名换为脚本所在的已挂载卷：
+
+```bash
+bash "/Volumes/T14P/recovery_network.sh"
+```
+
+脚本不依赖 Python，不重置 DHCP。按 PCI 设备、驱动、BSD 接口、物理链路、IPv4、默认路由和 Apple 软件目录 HTTPS 逐步检查。若地址为 `169.254.*`，先查网线和 DHCP。通过仅说明目录可达，还要实际选中外置 SSD，确认安装器开始下载。安装后可运行 `sudo bash tools/collect_macos.sh --wired` 连同网络结果采证；发生崩溃必须留存日志。
+
+### 安装后可选的验收与回退
+
+Windows 用 `python hackctl.py attempt new --gate G1 --hypothesis "安全版启动" --change "首次启动"` 建立单项实验。只有准备了唯一的外置 `T14P-SHARED` exFAT 卷才使用 `windows/sync-state.ps1 -Push`，先备份，两端轮流运行。Tahoe 上用本机仓库副本、Python 3 和 Xcode 命令行工具执行 `bash macos/scripts/build-probes.sh`，`python3 macos/install_agents.py` 只检查模板；加 `--install` 才安装三个用户登录任务，不安装第二套系统看门狗。原始日志、私人身份、探针和 EFI 快照不随共享卷传递。
+
+回 Windows 后 `windows/sync-state.ps1 -Pull`，核实报告与启动版本再 `python hackctl.py promote`。失败时 `python hackctl.py rollback --restore-workspace` 只恢复已有快照中的工作区文件，不写实体 ESP；首次失败无快照时使用救援盘。G3 必须实测内屏与 Metal。G7 用 `caffeinate -i bash macos/scripts/stress-test.sh --hours 168`，另记录编译、大量磁盘读写、视频会议、外接显示、网络长连接及无死机的使用情况；不可用短测或人工覆盖代替。
+
 ### 备用联网恢复盘
 
-本次本地准备的 `dist/T14p-Tahoe-25G450-Recovery.img` 是 2 GiB 的整盘镜像，含私人 EFI、Apple 恢复环境和日志采集脚本。用镜像写入工具把它写到单独的空白 U 盘，写入会覆盖该盘。也可在空白 FAT32 U 盘根目录直接复制 `dist/EFI` 和 `dist/com.apple.recovery.boot` 两个文件夹，预留至少 2 GiB。恢复安装需要联网下载系统，开始前确认能联网，优先插网线。
+原准备机上的 `dist/T14p-Tahoe-25G450-Recovery.img`（当前 Windows 工作区不随仓库提供）是 2 GiB 的整盘镜像，含私人 EFI、Apple 恢复环境和日志采集脚本。用镜像写入工具把它写到单独的空白 U 盘，写入会覆盖该盘。也可在空白 FAT32 U 盘根目录直接复制 `dist/EFI` 和 `dist/com.apple.recovery.boot` 两个文件夹，预留至少 2 GiB。恢复安装需要联网下载系统，开始前确认能联网，优先插网线。
 
 镜像含有私人 SMBIOS，只保存在准备电脑，普通 EFI 构建不会同步重写它。更新 EFI 后请重新复制完整的 EFI 文件夹。Apple 恢复服务器的 `latest` 请求有时返回较早的恢复版本，此次使用完整安装器中经 Apple 签名分块校验的 x86_64 BaseSystem 和配套 chunklist。
 
