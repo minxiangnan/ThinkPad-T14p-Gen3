@@ -61,7 +61,7 @@ def confirm():
         raise ValueError('无法确认 FAT 卷编号')
     offset, length, index = struct.unpack_from('<QQI', part, 8)
     identity = dict(disk=guid, esp=disk.guid(uuid.UUID(bytes_le=part[48:64])), size=total,
-                    offset=offset, length=length, volume=struct.pack('<I', serial.value).hex())
+                    offset=offset, length=length)
     serial_offset = struct.unpack_from('<I', desc, 24)[0]
     if (identity != disk.USB or fs.value != 'FAT32' or n in (0, other, physical(os.environ['SystemDrive'])[0])
             or other_guid == guid or index != 2 or struct.unpack_from('<I', desc, 28)[0] != 7
@@ -86,7 +86,8 @@ def deploy(execute, restore=None):
         record = json.loads((restore / 'receipt.json').read_bytes())
         source = restore / 'EFI'
         target = preflight.files(source)
-        if (record.get('identity') != identity or target != {k[4:]: v for k,v in record['files'].items() if k.startswith('EFI/')}):
+        if (disk.comparable(record.get('identity') or {}) != identity
+                or target != {k[4:]: v for k,v in record['files'].items() if k.startswith('EFI/')}):
             raise ValueError('快照摘要或磁盘身份不符')
     else:
         source = ROOT / 'dist/EFI'

@@ -1,15 +1,11 @@
 """使用临时目录模拟 Tahoe 数据卷和 USB ESP，无需管理员权限，绝不接触实体盘。"""
 import hashlib
-import io
 from pathlib import Path
 import plistlib
-import struct
 import tempfile
 import unittest
 from unittest.mock import patch, Mock
-import uuid
 import zipfile
-import zlib
 
 import graphics_macos as g
 import xe_disk as disk
@@ -68,31 +64,36 @@ class Graphics(unittest.TestCase):
             self.assertEqual(previous[-1], consecutive)
         self.assertEqual(g.progress(previous, '6', 9, False)[-1], 0)
 
-    def test_partition(self):
-        # 用最小模拟 GPT 检查分区号、CRC、FAT 序列号和 UUID，覆盖相同盘符换盘。
-        disk_id, esp_id = uuid.uuid4(), uuid.uuid4()
-        raw = bytearray(128*512)
-        raw[1024:1040] = uuid.UUID(disk.ESP).bytes_le
-        raw[1040:1056] = esp_id.bytes_le
-        struct.pack_into('<QQ', raw, 1056, 40, 79)
-        raw[512:520] = b'EFI PART'
-        struct.pack_into('<I', raw, 524, 92)
-        raw[568:584] = disk_id.bytes_le
-        struct.pack_into('<QIII', raw, 584, 2, 4, 128, zlib.crc32(raw[1024:1536]))
-        struct.pack_into('<I', raw, 528, zlib.crc32(raw[512:604]))
-        fat = 40 * 512
-        struct.pack_into('<H', raw, fat+11, 512)
-        raw[fat+67:fat+71] = b'1234'
-        raw[fat+82:fat+90] = b'FAT32   '
-        raw[fat+510:fat+512] = bytes.fromhex('55aa')
-        def check(uid):
-            return disk.partition(io.BytesIO(raw), 512, 1, dict(DiskUUID=str(uid), TotalSize=40*512), len(raw))
-        self.assertEqual(check(esp_id)['disk'], str(disk_id).upper())
-        with self.assertRaises(ValueError):
-            check(uuid.uuid4())
-        raw[1070] ^= 1
-        with self.assertRaises(ValueError):
-            check(esp_id)
+    def test_identity_from_registry_never_reads_block_device(self):
+        # 真实错误是在 open('/dev/disk3') 被 Tahoe 隐私保护拒绝。这里验证只读 IORegistry
+        # 也能绑定磁盘、分区、类型、偏移、容量，并拒绝换成另一块普通数据盘。
+        parent = {
+            'DeviceIdentifier': 'disk3', 'WholeDisk': True, 'Internal': False,
+            'BusProtocol': 'USB', 'Content': 'GUID_partition_scheme',
+            'VirtualOrPhysical': 'Physical', 'WritableMedia': True,
+            'TotalSize': disk.USB['size'], 'DiskUUID': disk.USB['disk'],
+        }
+        reported = {
+            'DeviceIdentifier': 'disk3s2', 'ParentWholeDisk': 'disk3', 'DiskUUID': disk.USB['esp'],
+            'TotalSize': disk.USB['length'], 'Writable': True, 'FilesystemType': 'msdos',
+        }
+        whole = {'BSD Name': 'disk3', 'Whole': True, 'Size': disk.USB['size']}
+        leaf = {
+            'BSD Name': 'disk3s2', 'Whole': False, 'Leaf': True, 'Writable': True,
+            'UUID': disk.USB['esp'], 'Content': disk.BASIC, 'Partition ID': 2,
+            'Base': disk.USB['offset'], 'Size': disk.USB['length'],
+        }
+
+        def records(name):
+            return whole if name == 'disk3' else leaf
+
+        with patch.object(disk, 'media', side_effect=records), patch('builtins.open', side_effect=AssertionError('禁止读取裸盘')):
+            self.assertEqual(disk.registry_identity('disk3s2', reported, parent), disk.USB)
+        for key, value in [('UUID', '00000000-0000-0000-0000-000000000000'), ('Base', 0), ('Writable', False)]:
+            changed = dict(leaf, **{key: value})
+            with patch.object(disk, 'media', side_effect=lambda name: whole if name == 'disk3' else changed):
+                with self.assertRaises(ValueError):
+                    disk.registry_identity('disk3s2', reported, parent)
 
     def test_publish_rechecks_target(self):
         path = self.efi / disk.CONFIG

@@ -8,16 +8,14 @@ import plistlib
 import re
 import shutil
 import subprocess
-import struct
 import time
 import uuid
-import zlib
 
 ESP = 'C12A7328-F81F-11D2-BA4B-00A0C93EC93B'
 BASIC = 'EBD0A0A2-B9E5-4433-87C0-68B6B72699C7'
 # 机主已启动的 F379Pro 没有 ESP。只允许这一个实采过的 FAT32 引导分区，不按卷标放行其他数据盘。
 USB = dict(disk='CC079E0A-59BA-4E89-9A1A-BD414FB5910F', esp='10E59E8F-7B30-400C-99F7-3B745C89CF6F',
-           volume='5d99e46a', size=124623257600, offset=16777216, length=34359738368)
+           size=124623257600, offset=16777216, length=34359738368)
 CONFIG = 'OC/config.plist'
 
 
@@ -54,46 +52,41 @@ def guid(value):
     return str(parsed).upper()
 
 
-def gpt_guid(block):
-    # diskutil 对整盘有时只报告临时 BSD 盘号。从 GPT 主表头按小端读取真实 GUID，并检查 CRC。
-    size = int.from_bytes(block[12:16], 'little')
-    crc = int.from_bytes(block[16:20], 'little')
-    if (block[:8] != b'EFI PART' or not 92 <= size <= len(block)
-            or zlib.crc32(block[:16] + bytes(4) + block[20:size]) != crc):
-        raise ValueError('GPT 表头损坏')
-    return guid(uuid.UUID(bytes_le=block[56:72]))
+def media(name):
+    # Tahoe 的隐私保护会拒绝管理员读取 /dev/diskN。IORegistry 的 IOMedia 属性已包含
+    # GPT 分区 GUID、类型、偏移和容量，只读查询即可标识同一分区，不依赖 sudo 绕过隐私保护。
+    data = plistlib.loads(subprocess.check_output([
+        '/usr/sbin/ioreg', '-a', '-r', '-c', 'IOMedia'], timeout=30))
+    records = [item for item in data if isinstance(item, dict) and item.get('BSD Name') == name]
+    if len(records) != 1:
+        raise ValueError('无法唯一核对 IOMedia 分区 ' + name)
+    return records[0]
 
 
-def partition(reader, block, index, reported, total):
-    # 未挂载 ESP 不一定有 VolumeUUID。从只读 GPT 表项及 FAT32 BPB 核对类型、偏移和卷序列号。
-    reader.seek(block)
-    header = reader.read(block)
-    disk_id = gpt_guid(header)
-    lba, count, width, checksum = struct.unpack_from('<QIII', header, 72)
-    if not (lba == 2 and 1 <= index <= count <= 4096 and width == 128):
-        raise ValueError('GPT 分区索引异常')
-    reader.seek(lba * block)
-    table = reader.read(((count * width + block - 1) // block) * block)[:count * width]
-    if len(table) != count * width or zlib.crc32(table) != checksum:
-        raise ValueError('GPT 表校验失败')
-    entry = table[(index - 1) * width:index * width]
-    part_id = guid(uuid.UUID(bytes_le=entry[16:32]))
-    first, last = struct.unpack_from('<QQ', entry, 32)
-    length = (last - first + 1) * block
-    kind = guid(uuid.UUID(bytes_le=entry[:16]))
-    if (kind not in (ESP, BASIC) or guid(reported['DiskUUID']) != part_id
-            or first < 34 or last < first or last * block >= total or length != reported['TotalSize']):
-        raise ValueError('GPT 分区类型、身份或容量不匹配')
-    reader.seek(first * block)
-    fat = reader.read(block)
-    if (len(fat) != block or fat[82:90] != b'FAT32   ' or fat[510:512] != bytes.fromhex('55aa')
-            or int.from_bytes(fat[11:13], 'little') != block or fat[67:71] == bytes(4)):
-        raise ValueError('ESP 不是可识别的 FAT32 卷')
-    result = dict(disk=disk_id, esp=part_id, volume=fat[67:71].hex(), size=total,
-                  offset=first * block, length=length)
-    if kind == BASIC and (index != 2 or result != USB):
+def registry_identity(part, reported, parent_info):
+    # 将 diskutil 的物理盘属性与 IORegistry 的 GPT/FAT 事实交叉核对，不按盘号或卷名放行。
+    parent = reported['ParentWholeDisk'] if 'ParentWholeDisk' in reported else reported['PartOfWholeDisk']
+    leaf, whole = media(part), media(parent)
+    disk_id = parent_info.get('DiskUUID')
+    if not disk_id:
+        raise ValueError('diskutil 未报告整盘 GPT UUID，拒绝继续')
+    identity = dict(
+        disk=guid(disk_id), esp=guid(leaf['UUID']), size=parent_info['TotalSize'],
+        offset=leaf['Base'], length=leaf['Size'])
+    if (whole.get('Whole') is not True or leaf.get('Whole') is not False
+            or not leaf.get('Leaf') is True or not leaf.get('Writable') is True
+            or whole.get('Size') != parent_info['TotalSize'] or leaf.get('Size') != reported['TotalSize']
+            or leaf.get('BSD Name') != part or guid(reported['DiskUUID']) != identity['esp']
+            or guid(disk_id) != identity['disk']):
+        raise ValueError('IOMedia 与 diskutil 的分区身份不一致')
+    kind = leaf.get('Content', '').upper()
+    if kind == BASIC and (leaf.get('Partition ID') != 2 or identity != USB):
         raise ValueError('普通分区与实采引导介质不匹配')
-    return result
+    if kind not in (ESP, BASIC):
+        raise ValueError('仅接受 GPT 引导分区')
+    if reported.get('FilesystemType') != 'msdos':
+        raise ValueError('引导分区不是已核对的 FAT32 文件系统')
+    return identity
 
 
 def identify(part):
@@ -107,14 +100,9 @@ def identify(part):
     if (d['DeviceIdentifier'] != parent or not d['WholeDisk'] or d['Internal'] is not False
             or d['BusProtocol'] != 'USB' or d['Content'] != 'GUID_partition_scheme'
             or d.get('VirtualOrPhysical', 'Physical') != 'Physical' or p['DeviceIdentifier'] != part
-            or p['Content'].upper() not in ('EFI', ESP, BASIC, 'MICROSOFT BASIC DATA')
-            or not d.get('WritableMedia', d.get('Writable'))):
+            or not d.get('WritableMedia', d.get('Writable')) or not p.get('Writable')):
         raise ValueError('仅接受已核对的物理 USB GPT 引导分区')
-    block = d['DeviceBlockSize']
-    if block not in (512, 4096):
-        raise ValueError('扇区大小异常')
-    with open('/dev/' + parent, 'rb', buffering=0) as f:
-        identity = partition(f, block, int(part.split('s')[-1]), p, d['TotalSize'])
+    identity = registry_identity(part, p, d)
     # 状态和备份保存在当前系统的 Data 卷。排除其所有 APFS 物理存储，拒绝未知或多义映射。
     data = info('/System/Volumes/Data')
     containers = [c for c in disk('apfs', 'list', '-plist')['Containers']
@@ -135,18 +123,23 @@ def locate(expected=None):
         if info(d['DeviceIdentifier']).get('Internal') is not False:
             continue
         for p in d.get('Partitions', []):
-            if p.get('Content') not in ('EFI', BASIC, 'Microsoft Basic Data') or not re.fullmatch('disk[0-9]+s[0-9]+', p['DeviceIdentifier']):
+            if not re.fullmatch('disk[0-9]+s[0-9]+', p['DeviceIdentifier']):
                 continue
             name = p['DeviceIdentifier']
             try:
                 identity = identify(name)
             except (KeyError, ValueError):
                 continue
-            if expected is None or identity == expected:
+            if expected is None or identity == comparable(expected):
                 matches.append((name, identity))
     if len(matches) != 1:
         raise ValueError('无法唯一确定独立引导 U 盘，请保留安装 U 盘和 Tahoe SSD，移除其他外置盘')
     return matches[0]
+
+
+def comparable(identity):
+    # 旧版回执/WSL 快照可能另存 FAT 卷序列号。它随平台表示方式变化；物理盘、分区和几何字段必须全等。
+    return {key: identity[key] for key in USB if key in identity}
 
 
 @contextmanager
